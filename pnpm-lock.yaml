@@ -189,6 +189,9 @@ importers:
       '@bonfida/spl-name-service':
         specifier: 4.0.1
         version: 4.0.1(@solana/web3.js@1.99.0(bufferutil@4.2.0)(typescript@5.9.3))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@fontsource-variable/jetbrains-mono':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource-variable/plus-jakarta-sans':
         specifier: ^5.2.0
         version: 5.3.1
@@ -230,7 +233,7 @@ importers:
         version: 0.45.4(@opentelemetry/api@1.10.0)(postgres@3.4.11)
       lucide-react:
         specifier: latest
-        version: 1.90.0(@types/react@19.3.3)(react@19.3.1)
+        version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
       next:
         specifier: 16.5.1
         version: 16.5.1(@babel/core@7.29.19(supports-color@7.2.0))(@opentelemetry/api@1.10.0)(@playwright/test@1.66.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -538,6 +541,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/jetbrains-mono@5.3.1':
+    resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
 
   '@fontsource-variable/plus-jakarta-sans@5.3.1':
     resolution: {integrity: sha512-gAU0yNCltN+rvUKNdc5KkVfI8fli4yNd9LFvxQd+EQ7qArbV9CmcfrrDQMZvKYQat6XDqpQSOVZr0OKOJopqEg==}
@@ -3937,8 +3943,8 @@ packages:
     peerDependencies:
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  lucide-react@1.90.0:
-    resolution: {integrity: sha512-XI8n7p0/a/mayznuOyYTGudRESzIJcjJfQkZw7/leue3gAjr7wQYcSNnrI1ZY05avg9c1mbyOm+JobTKmfq5nw==}
+  lucide-react@1.91.0:
+    resolution: {integrity: sha512-v8ouIvdloBZ/EMVvyCNvQ9wipkMRlo0XKEotm8cQdquuZOwfhUdh8WFSdCJpejPrFGC6Pjv2PbFajRVH8oZ7Ug==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -5481,6 +5487,8 @@ snapshots:
       tabbable: 6.5.3
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
   '@fontsource-variable/plus-jakarta-sans@5.3.1': {}
 
@@ -9818,7 +9826,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  lucide-react@1.90.0(@types/react@19.3.3)(react@19.3.1):
+  lucide-react@1.91.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:

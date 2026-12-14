@@ -1,5 +1,6 @@
 import "@fontsource/barlow-condensed/latin-800.css";
 import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
 import "./onboarding.css";
 import "./chat.css";

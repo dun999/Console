@@ -20,7 +20,13 @@ import { prepareSwap } from "@/lib/server/swap";
 import { positions } from "@/lib/server/positions";
 import { transfer, swap } from "@/lib/server/trade";
 import { pools, detail, create, poolAction } from "@/lib/server/pools";
-import { plan, step, cancel, dismiss } from "@/lib/server/agent";
+import {
+  plan,
+  step,
+  cancel,
+  dismiss,
+  agentConfigured,
+} from "@/lib/server/agent";
 import { orders, challenge, verify } from "@/lib/server/jupiter";
 import { settings, setLimits } from "@/lib/server/spending";
 import { rpc } from "@/lib/server/chain";
@@ -42,7 +48,7 @@ async function health() {
       process.env.NEXT_PUBLIC_PRIVY_APP_ID && process.env.PRIVY_APP_SECRET
     ),
     jupiterConfigured: !!process.env.JUPITER_API_KEY,
-    agentConfigured: !!process.env.ANTHROPIC_API_KEY,
+    agentConfigured: agentConfigured(),
   };
 }
 async function reconcile() {

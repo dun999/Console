@@ -13,6 +13,7 @@ import {
   Check,
   ArrowRight,
   X,
+  ChevronDown,
 } from "lucide-react";
 import { ModeButton, modeInfo } from "./Onboarding";
 import { Picker } from "./Picker";
@@ -237,6 +238,8 @@ export function Preferences({
     t = useText();
   const [currency, changeCurrency] = useState(me.currency);
   const [saved, set] = useState(false);
+  const [showAddress, setShowAddress] = useState(false);
+  const [copied, setCopied] = useState(false);
   return (
     <form
       className="form preferences"
@@ -268,10 +271,42 @@ export function Preferences({
           )}
         </p>
       ) : (
-        <>
-          <b>@{me.handle}</b>
-          <p className="address">{me.address}</p>
-        </>
+        <div className="identity">
+          <button
+            type="button"
+            className="identity-toggle"
+            aria-expanded={showAddress}
+            aria-controls="settings-wallet-address"
+            onClick={() => setShowAddress((open) => !open)}
+          >
+            <span className="identity-handle">@{me.handle}</span>
+            <ChevronDown size={24} aria-hidden />
+            <span className="sr-only">
+              {showAddress
+                ? t("Hide wallet address", "Sembunyikan alamat dompet")
+                : t("Show wallet address", "Tampilkan alamat dompet")}
+            </span>
+          </button>
+          {showAddress && (
+            <div id="settings-wallet-address" className="identity-address">
+              <span>{t("Wallet address", "Alamat dompet")}</span>
+              <p className="address">{me.address}</p>
+              <button
+                type="button"
+                className="identity-copy"
+                onClick={() =>
+                  act.run(async () => {
+                    await navigator.clipboard.writeText(me.address ?? "");
+                    setCopied(true);
+                  })
+                }
+              >
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+                {copied ? t("Copied", "Disalin") : t("Copy", "Salin")}
+              </button>
+            </div>
+          )}
+        </div>
       )}
       <ThemePicker />
       <div className="settings-list">

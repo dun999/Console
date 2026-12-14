@@ -16,6 +16,7 @@
     "@anthropic-ai/sdk": "1.20.0",
     "@arunika/shared": "workspace:*",
     "@bonfida/spl-name-service": "4.0.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.2.0",
     "@fontsource/barlow-condensed": "^5.2.0",
     "@privy-io/node": "0.43.0",

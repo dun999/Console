@@ -17,7 +17,10 @@ export const assets = [
     theme: "peach",
   },
 ] as const;
-export const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+// Devnet builds of the escrow program accept a test mint, set with NEXT_PUBLIC_USDC_MINT.
+export const usdc =
+  process.env.NEXT_PUBLIC_USDC_MINT ||
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const sol = "So11111111111111111111111111111111111111112";
 export type SymbolName = (typeof assets)[number]["symbol"];
 export const priceSchema = z.object({
