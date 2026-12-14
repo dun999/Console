@@ -263,3 +263,39 @@ export async function poolAction(
           : "Pool " + addr,
   });
 }
+
+// Read the member's own escrow receipts in batches. An invite or a pool goal
+// does not represent money the member has contributed.
+export async function contributions(address: string) {
+  const listings = await rows<Pick<Listing, "address" | "title">>(
+    sql`select p.address,p.title from pools p join contributors c on c.pool=p.address where c.address=${address} order by p.deadline desc`,
+  );
+  if (!listings.length) return [];
+  const client = program();
+  const owner = key(address).toBuffer();
+  const keys = listings.map((p) => key(p.address));
+  const [states, receipts] = await Promise.all([
+    client.account.pool.fetchMultiple(keys),
+    client.account.contribution.fetchMultiple(
+      keys.map((k) => pda("contribution", k.toBuffer(), owner)),
+    ),
+  ]);
+  return listings.flatMap((item, i) => {
+    const pool = states[i],
+      receipt = receipts[i];
+    if (!pool || !receipt)
+      throw new Problem("Unable to load pool receipts.", 503);
+    if ("released" in pool.state || receipt.refunded || receipt.amount.isZero())
+      return [];
+    return [
+      {
+        ...item,
+        amount: displayUnits(receipt.amount.toString(), 6).toFixed(),
+        refundable:
+          "cancelled" in pool.state ||
+          (pool.deadline.toNumber() * 1000 <= Date.now() &&
+            pool.raised.lt(pool.goal)),
+      },
+    ];
+  });
+}

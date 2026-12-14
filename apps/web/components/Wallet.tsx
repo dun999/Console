@@ -1,29 +1,27 @@
+import { ThemePicker } from "./Theme";
 import { AskLimits } from "./AskLimits";
-import { Badge } from "./Badge";
 import { Go, useNavigation } from "./Navigation";
 import {
+  Ellipsis,
+  Eye,
+  UserRound,
   ArrowUpRight,
   ArrowDownLeft,
   Gift,
   ContactRound,
   Copy,
   Check,
-  ChevronRight,
+  ArrowRight,
+  X,
 } from "lucide-react";
 import { ModeButton, modeInfo } from "./Onboarding";
 import { Picker } from "./Picker";
-import { WalletMarkets } from "./Explore";
+import { PortfolioSections } from "./Portfolio";
 import { Pocket } from "./Pocket";
 
 import { QRCodeSVG } from "qrcode.react";
-import { useState } from "react";
-import {
-  money,
-  short,
-  type Portfolio,
-  type Activity,
-  type Contact,
-} from "@arunika/shared";
+import { useRef, useState } from "react";
+import { short, type Activity, type Contact } from "@arunika/shared";
 import { useText, Attribution } from "./Common";
 import { useSession, useRead, Status, useAction } from "./Session";
 function WalletActions() {
@@ -49,119 +47,132 @@ function WalletActions() {
     </div>
   );
 }
-function GuestWallet() {
+function WatchWallet() {
+  const session = useSession();
   const t = useText();
-  const { me } = useSession();
-  return (
-    <section className="guest-wallet">
-      <div className="spread wallet-intro">
-        <div>
-          <small>
-            {me.handle ? "@" + me.handle + " · " : ""}
-            {t("Guest", "Tamu")}
-          </small>
-          <h1>{t("Your wallet", "Dompetmu")}</h1>
-        </div>
-        <Pocket symbol={modeInfo[me.mode ?? "balanced"].symbol} />
-      </div>
-      <WalletActions />
-    </section>
-  );
-}
-export function Wallet() {
-  const { guest } = useSession();
+  const sheet = useRef<HTMLDialogElement>(null);
+  if (!session.guest) return null;
+  const label = t("Solana address", "Alamat Solana");
+  const title = t("View a public wallet", "Lihat dompet publik");
   return (
     <>
-      {guest ? <GuestWallet /> : <PortfolioWallet />}
-      <WalletMarkets />
+      <button
+        type="button"
+        className="wallet-more"
+        aria-label={title}
+        aria-haspopup="dialog"
+        onClick={() => sheet.current?.showModal()}
+      >
+        <Ellipsis size={23} />
+      </button>
+      <dialog
+        ref={sheet}
+        className="picker-sheet watch-wallet"
+        aria-labelledby="watch-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) sheet.current?.close();
+        }}
+      >
+        <div className="sheet-body">
+          <div className="spread">
+            <h2 id="watch-title">{title}</h2>
+            <button
+              type="button"
+              className="sheet-close"
+              aria-label={t("Close", "Tutup")}
+              onClick={() => sheet.current?.close()}
+            >
+              <X size={20} />
+            </button>
+          </div>
+          <p>
+            {t(
+              "Enter a public Solana address to see token balances, Meteora positions and unclaimed fees.",
+              "Masukkan alamat publik Solana untuk melihat saldo token, posisi Meteora, dan biaya yang belum diklaim.",
+            )}
+          </p>
+          <form
+            className="lookup"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const address = new FormData(e.currentTarget).get("address");
+              if (typeof address !== "string") return;
+              sheet.current?.close();
+              session.watch(address);
+            }}
+          >
+            <input
+              type="search"
+              name="address"
+              aria-label={label}
+              placeholder={label}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              pattern="[1-9A-HJ-NP-Za-km-z]{32,44}"
+              maxLength={44}
+            />
+            <button
+              type="submit"
+              aria-label={t("View portfolio", "Lihat portofolio")}
+            >
+              <ArrowRight size={21} />
+            </button>
+          </form>
+          <small>
+            <Eye size={15} aria-hidden />
+            {t("Read-only · Solana & Meteora", "Hanya baca · Solana & Meteora")}
+          </small>
+        </div>
+      </dialog>
     </>
   );
 }
-function PortfolioWallet() {
-  const { me } = useSession();
+
+export function Wallet() {
   const t = useText();
-  const { data: p, error, mutate } = useRead<Portfolio>("portfolio", 60000);
-  if (!p || error) return <Status error={error} retry={mutate} />;
-  const show = (n: number | null) =>
-    n === null
-      ? t("Price unavailable", "Harga tidak tersedia")
-      : money(n, me.currency);
-  const main = p.holdings.filter(
-    (h) => me.currency !== "idr" || h.value === null || h.value >= 1000,
-  );
-  const dust = p.holdings.filter((h) => !main.includes(h));
-  const line = (h: Portfolio["holdings"][number]) => (
-    <div className="spread row" key={h.id ?? h.symbol}>
-      <div className="holding">
-        <Badge url={h.image} ticker={h.symbol} />
-        <div>
-          {h.id ? (
-            <Go className="inline" to={{ page: "coin", id: h.id }}>
-              {h.name}
-              <ChevronRight size={16} />
-            </Go>
-          ) : (
-            h.name
-          )}
-          <small>
-            {h.amount} {h.symbol}
-          </small>
-        </div>
-      </div>
-      <div>
-        {show(h.value)}
-        <small>
-          {h.change != null &&
-            (h.change > 0 ? "+" : "") + h.change.toFixed(2) + "% · 24h"}
-        </small>
-      </div>
-    </div>
-  );
+  const session = useSession();
+  const { me, guest } = session;
+  const owner = guest ? session.watching : me.address;
   return (
     <>
-      <section className="center hero-balance">
-        <Go to="settings">
-          {p.partial
-            ? t("Priced holdings", "Aset dengan harga")
-            : t("Total balance", "Total saldo")}{" "}
-          · {me.currency.toUpperCase()}
-        </Go>
-        <h1>{show(p.total)}</h1>
-        {p.holdings.length > 0 && <Attribution at={p.at} />}
-        <WalletActions />
-      </section>
-      <div className="spread">
-        <h2>{t("Assets", "Aset")}</h2>
-      </div>
-      {main.map(line)}
-      {dust.length > 0 && (
-        <details>
-          <summary>
-            {t("Small balances", "Saldo kecil")} ({dust.length})
-          </summary>
-          {dust.map(line)}
-        </details>
+      {guest && !owner && (
+        <section className="guest-wallet">
+          <div className="spread wallet-intro wallet-card">
+            <div>
+              <small>
+                <UserRound size={16} aria-hidden />
+                {me.handle ? "@" + me.handle + " · " : ""}
+                {t("Guest", "Tamu")}
+              </small>
+              <h1>{t("Your wallet", "Dompetmu")}</h1>
+            </div>
+            <Pocket symbol={modeInfo[me.mode ?? "balanced"].symbol} />
+          </div>
+          <WalletActions />
+        </section>
       )}
-      {!p.holdings.length ? (
-        <p className="status">
-          {t(
-            "Receive SOL or USDC on Solana to get started. Keep some SOL for fees.",
-            "Terima SOL atau USDC di Solana. Sisakan SOL untuk biaya.",
-          )}
-        </p>
-      ) : (
-        <Attribution at={p.at} />
+      {guest && owner && (
+        <div className="spread watch-label">
+          <b>
+            {t("Read-only", "Hanya baca")} · {short(owner)}
+          </b>
+          <button
+            type="button"
+            className="inline"
+            onClick={() => session.watch("")}
+          >
+            {t("Close", "Tutup")}
+            <X size={16} />
+          </button>
+        </div>
       )}
-      {!p.holdings.some(
-        (h) => h.id === "solana" && Number(h.amount) >= 0.005,
-      ) && (
-        <p className="status">
-          {t("You need SOL for fees.", "Perlu SOL untuk biaya.")}{" "}
-          <Go to={{ page: "invest", id: "solana" }}>
-            {t("Get SOL", "Beli SOL")}
-          </Go>
-        </p>
-      )}
+      <PortfolioSections
+        owner={owner}
+        actions={guest ? null : <WalletActions />}
+        lookup={guest && !owner ? <WatchWallet /> : null}
+      />
     </>
   );
 }
@@ -191,8 +202,8 @@ export function Receive() {
         value={me.address}
         size={224}
         marginSize={4}
-        bgColor="#fbf6ed"
-        fgColor="#291f22"
+        bgColor="#ffffff"
+        fgColor="#19191b"
         title="Solana address"
       />
       <p>{t("Solana network only", "Khusus jaringan Solana")}</p>
@@ -262,42 +273,45 @@ export function Preferences({
           <p className="address">{me.address}</p>
         </>
       )}
-      <div className="spread">
-        <span>{t("Market mode", "Mode pasar")}</span>
-        <ModeButton />
+      <ThemePicker />
+      <div className="settings-list">
+        <div className="spread">
+          <span>{t("Market mode", "Mode pasar")}</span>
+          <ModeButton />
+        </div>
+        <div className="spread field-picker">
+          <span>{t("Display currency", "Mata uang")}</span>
+          <Picker
+            label={t("Display currency", "Mata uang")}
+            name="currency"
+            value={currency}
+            options={(session.guest
+              ? ["idr", "usd"]
+              : (data ?? [me.currency])
+            ).map((value) => ({ value, label: value.toUpperCase() }))}
+            onChange={(value) => {
+              changeCurrency(value);
+              if (session.guest) session.setCurrency(value);
+              set(false);
+            }}
+          />
+        </div>
+        <div className="spread field-picker">
+          <span>{t("Language", "Bahasa")}</span>
+          <Picker
+            label={t("Language", "Bahasa")}
+            value={t("en", "id")}
+            options={[
+              { value: "en", label: "English" },
+              { value: "id", label: "Indonesia" },
+            ]}
+            onChange={(next) => {
+              if (next !== t("en", "id")) switchLanguage();
+            }}
+          />
+        </div>
+        <AskLimits />
       </div>
-      <div className="spread field-picker">
-        <span>{t("Display currency", "Mata uang")}</span>
-        <Picker
-          label={t("Display currency", "Mata uang")}
-          name="currency"
-          value={currency}
-          options={(session.guest
-            ? ["idr", "usd"]
-            : (data ?? [me.currency])
-          ).map((value) => ({ value, label: value.toUpperCase() }))}
-          onChange={(value) => {
-            changeCurrency(value);
-            if (session.guest) session.setCurrency(value);
-            set(false);
-          }}
-        />
-      </div>
-      <div className="spread field-picker">
-        <span>{t("Language", "Bahasa")}</span>
-        <Picker
-          label={t("Language", "Bahasa")}
-          value={t("en", "id")}
-          options={[
-            { value: "en", label: "English" },
-            { value: "id", label: "Indonesia" },
-          ]}
-          onChange={(next) => {
-            if (next !== t("en", "id")) switchLanguage();
-          }}
-        />
-      </div>
-      <AskLimits />
       {me.region && (
         <label className="check">
           <input type="checkbox" defaultChecked={me.stocks} name="eligible" />

@@ -4,6 +4,11 @@ import { Go, useNavigation } from "./Navigation";
 import { Badge } from "./Badge";
 import {
   ArrowUp,
+  Send,
+  UsersRound,
+  ChartPie,
+  ChartNoAxesCombined,
+  Layers,
   ArrowLeft,
   Settings,
   ArrowUpRight,
@@ -387,11 +392,23 @@ export function Ask() {
       </div>
     ) : null;
   const examples = [
-    t("Send $2 to @abian", "Kirim $2 ke @abian"),
-    t("Start a $100 Patungan", "Buat patungan $100"),
-    t("Allocate $100 conservatively", "Alokasikan $100 konservatif"),
-    t("What is the price of SOL?", "Berapa harga SOL?"),
-    t("Show Solana pools", "Tampilkan pool Solana"),
+    { Icon: Send, question: t("Send $2 to @abian", "Kirim $2 ke @abian") },
+    {
+      Icon: UsersRound,
+      question: t("Start a $100 Patungan", "Buat patungan $100"),
+    },
+    {
+      Icon: ChartPie,
+      question: t(
+        "Allocate $100 conservatively",
+        "Alokasikan $100 konservatif",
+      ),
+    },
+    {
+      Icon: ChartNoAxesCombined,
+      question: t("What is the price of SOL?", "Berapa harga SOL?"),
+    },
+    { Icon: Layers, question: t("Show Solana pools", "Tampilkan pool Solana") },
   ];
   return (
     <section className="chat-room">
@@ -451,15 +468,16 @@ export function Ask() {
               )}
             </p>
             <div className="chat-examples">
-              {examples.map((question) => (
+              {examples.map(({ Icon, question }) => (
                 <button
                   type="button"
                   key={question}
                   className="spread"
                   onClick={() => submit(question)}
                 >
-                  {question}
-                  <ArrowUpRight size={19} />
+                  <Icon size={18} aria-hidden />
+                  <span>{question}</span>
+                  <ArrowUpRight size={17} aria-hidden />
                 </button>
               ))}
             </div>

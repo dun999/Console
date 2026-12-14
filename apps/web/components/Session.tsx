@@ -23,6 +23,8 @@ type MemberSession = Connection & {
 type GuestSession = Omit<Connection, "address"> & {
   guest: true;
   login?: () => void;
+  watching: string;
+  watch: (address: string) => void;
   savePreview: (handle: string | null, mode: Mode) => void;
   address: null;
   me: Omit<Me, "address"> & { address: null };

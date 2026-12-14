@@ -111,12 +111,15 @@ async function holdingImages(ids: string[]) {
   }
   return icons;
 }
-export async function portfolio(m: Member): Promise<Portfolio> {
+export async function portfolio(
+  m: Pick<Member, "address" | "currency">,
+  connection = rpc(),
+): Promise<Portfolio> {
   const address = key(m.address);
   const [native, legacy, extended] = await Promise.all([
-    rpc().getBalance(address),
+    connection.getBalance(address),
     ...[TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].map((programId) =>
-      rpc().getParsedTokenAccountsByOwner(address, { programId }),
+      connection.getParsedTokenAccountsByOwner(address, { programId }),
     ),
   ] as const);
   const held = new Map<string, Decimal>();
@@ -163,6 +166,7 @@ export async function portfolio(m: Member): Promise<Portfolio> {
       const value = price?.value ?? extra.get(mint);
       if (value) total = total.add(amount.mul(value));
       return {
+        mint,
         id: asset?.id ?? null,
         image: asset ? (icons.get(asset.id) ?? null) : null,
         symbol: asset?.symbol.toUpperCase() ?? short(mint),

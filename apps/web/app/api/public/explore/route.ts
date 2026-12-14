@@ -1,3 +1,4 @@
+import { rateLimited } from "@/lib/server/public-limit";
 import { z } from "zod";
 import { modes, poolOrders, tabs } from "@/lib/explore";
 import { chart } from "@/lib/server/assets";
@@ -86,16 +87,9 @@ async function read(params: z.output<typeof input>) {
   return tokenDetail(coin, currency);
 }
 
-const windows = new Map<string, { until: number; count: number }>();
 export async function GET(request: Request) {
-  const now = Date.now();
-  const ip = request.headers.get("x-real-ip") ?? "local";
-  const window = windows.get(ip);
-  if (!window || window.until <= now) {
-    if (windows.size >= 4096) windows.clear();
-    windows.set(ip, { until: now + 60000, count: 1 });
-  } else if (++window.count > 90)
-    return Response.json({ error: "Please retry shortly." }, { status: 429 });
+  const limited = rateLimited(request, "explore", 90);
+  if (limited) return limited;
   const params = input.safeParse(
     Object.fromEntries(new URL(request.url).searchParams),
   );

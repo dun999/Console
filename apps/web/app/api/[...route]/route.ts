@@ -16,6 +16,8 @@ import { contacts, recipient } from "@/lib/server/contacts";
 import { portfolio, markets, chart } from "@/lib/server/assets";
 import { prices } from "@/lib/server/price";
 import { submit } from "@/lib/server/operations";
+import { prepareSwap } from "@/lib/server/swap";
+import { positions } from "@/lib/server/positions";
 import { transfer, swap } from "@/lib/server/trade";
 import { pools, detail, create, poolAction } from "@/lib/server/pools";
 import { plan, step, cancel, dismiss } from "@/lib/server/agent";
@@ -98,6 +100,8 @@ async function run(req: NextRequest, path: string) {
       return currencies();
     case "PATCH me":
       return preferences(m, body, region);
+    case "GET positions":
+      return positions(m.address, true);
     case "GET portfolio":
       return portfolio(m);
     case "GET resolve":
@@ -126,6 +130,8 @@ async function run(req: NextRequest, path: string) {
       return transfer(m, body);
     case "POST tx/submit":
       return submit(m, body);
+    case "POST swap/prepare":
+      return prepareSwap(m, body);
     case "POST swap/quote":
       return swap(m, body);
     case "POST pools":

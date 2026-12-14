@@ -1,4 +1,4 @@
-import { depositUrl, swapUrl } from "../lib/venues";
+import { depositUrl } from "../lib/venues";
 import { iconURL } from "../lib/icons";
 import { it, expect } from "vitest";
 import { sol, usdc } from "@arunika/shared";
@@ -31,7 +31,7 @@ it("selects the first eligible Solana ranks and reserves unranked tokens for Deg
   expect(parseContract("A".repeat(32))).toBeNull();
   expect(tokenContract("ethereum", [])).toBeNull();
 });
-it("only links to known pool venues and passes Solana mints to Jupiter", () => {
+it("only links to known pool venues", () => {
   const address = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
   expect(depositUrl({ dexId: "orca", address })).toBe(
     "https://www.orca.so/pools/" + address,
@@ -41,9 +41,6 @@ it("only links to known pool venues and passes Solana mints to Jupiter", () => {
   );
   expect(depositUrl({ dexId: "https://example.org/", address })).toBeNull();
   expect(depositUrl({ dexId: "orca", address: address + "?q=a" })).toBeNull();
-  expect(swapUrl(sol)).toBe("https://jup.ag/swap?buy=" + sol + "&sell=" + usdc);
-  expect(swapUrl(usdc)).toContain("sell=" + sol);
-  expect(swapUrl("ETH")).toBeNull();
 });
 it("checks pool contracts, liquidity, and the number of assets", () => {
   const allowed = new Set([sol, usdc]);

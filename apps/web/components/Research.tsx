@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { Check, Copy, MessageCircle, ArrowUpRight } from "lucide-react";
-import { assets, short } from "@arunika/shared";
+import { short } from "@arunika/shared";
 import { appName } from "@/lib/brand";
 import {
   formatPrice,
@@ -20,7 +20,7 @@ import { PriceChart } from "./PriceChart";
 import { Badge } from "./Badge";
 import { PairLogo, PoolRow, compact, percent } from "./MarketParts";
 import { PoolBrief } from "./PoolBrief";
-import { depositUrl, swapUrl } from "@/lib/venues";
+import { depositUrl } from "@/lib/venues";
 import { useConversation } from "./Conversation";
 import { Go } from "./Navigation";
 
@@ -314,10 +314,6 @@ export function CoinScreen({
   if (!item || error) return <Status error={error} retry={mutate} />;
   const listed = item.id !== item.contract?.address;
   const { stock } = item;
-  const supported =
-    assets.some((a) => a.id === item.id) || (listed && stock && me.stocks);
-  const tradeUrl =
-    !stock && item.contract ? swapUrl(item.contract.address) : null;
   const price = (n: number | null) => formatPrice(n, item.currency);
   return (
     <article className="research">
@@ -348,32 +344,20 @@ export function CoinScreen({
               <MessageCircle size={19} />
               {t("Ask ", "Tanya ") + appName}
             </button>
-            {supported && !guest ? (
-              <Go className="button" to={{ page: "invest", id }}>
-                {t("Trade", "Transaksi")}
-              </Go>
-            ) : (
-              tradeUrl && (
-                <a
-                  className="button"
-                  href={tradeUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t("Swap", "Tukar")}
-                  <ArrowUpRight size={18} />
-                </a>
-              )
-            )}
+            {stock
+              ? listed &&
+                me.stocks &&
+                !guest && (
+                  <Go className="button" to={{ page: "invest", id }}>
+                    {t("Trade", "Transaksi")}
+                  </Go>
+                )
+              : item.contract && (
+                  <Go className="button" to={{ page: "swap", id }}>
+                    {t("Swap", "Tukar")}
+                  </Go>
+                )}
           </div>
-          {tradeUrl && (!supported || guest) && (
-            <p className="note">
-              {t(
-                "Swap opens Jupiter on Solana. Verify the mint there.",
-                "Penukaran dibuka di Jupiter di Solana. Periksa mint di sana.",
-              )}
-            </p>
-          )}
           <PriceChart item={item} source={listed ? "coin" : "contract"} />
           {!listed && (
             <p className="note">

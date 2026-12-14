@@ -1,4 +1,3 @@
-import { sol, usdc } from "@arunika/shared";
 import type { DexPool } from "./explore";
 
 // Destinations are fixed here. Provider metadata supplies addresses, never a URL.
@@ -17,11 +16,4 @@ export function depositUrl(pool: Pick<DexPool, "dexId" | "address">) {
   return prefix && addressPattern.test(pool.address)
     ? prefix + pool.address
     : null;
-}
-export function swapUrl(mint: string) {
-  if (!addressPattern.test(mint)) return null;
-  return (
-    "https://jup.ag/swap?" +
-    new URLSearchParams({ buy: mint, sell: mint === usdc ? sol : usdc })
-  );
 }

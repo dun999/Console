@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
 import { handleSchema, modes, type Mode } from "@arunika/shared";
 import { Brand, SwitchLanguage, useText } from "./Common";
+import { useAppTheme } from "./Theme";
 import { Pocket } from "./Pocket";
 import { Status, useAction, useSession } from "./Session";
 import { Go } from "./Navigation";
@@ -111,9 +112,14 @@ function Frame({
 }) {
   const t = useText();
   const session = useSession();
+  const appTheme = useAppTheme();
   const steps = session.guest && !session.login ? [2, 3] : [1, 2, 3];
   return (
-    <div className="shell setup" data-theme={theme}>
+    <div
+      className="shell setup"
+      data-theme={appTheme ? undefined : theme}
+      data-tone={appTheme}
+    >
       <header className="mast">
         {back ? (
           <button type="button" onClick={back} className="inline">

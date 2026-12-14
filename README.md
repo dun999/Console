@@ -6,8 +6,8 @@ conSOLe is a Solana wallet for friends who split costs, send gifts and plan purc
 
 <p align="center">
   <img src="docs/markets.png" width="24%" alt="conSOLe market price in rupiah">
-  <img src="docs/wallet.png" width="24%" alt="Wallet with live market rows in Balanced mode">
-  <img src="docs/brief.png" width="24%" alt="SOL market brief with the GT Score for wrapped SOL">
+  <img src="docs/wallet.png" width="24%" alt="Monochrome guest wallet with Tokens and Pools tabs">
+  <img src="docs/brief.png" width="24%" alt="SOL price chart and market data in the purple theme">
   <img src="docs/pools.png" width="24%" alt="Solana liquidity pools in Balanced mode">
 </p>
 
@@ -27,9 +27,13 @@ These browser captures show live quotes at the time of capture. The app loads cu
 
 The account stores the selected mode in Postgres. Guest choices stay in the current browser. **Settings → Reset guest setup** clears the preview name and mode. The private API requires a claimed handle and a mode before wallet actions become available.
 
+## Wallet
+
+**Tokens** shows token balances. **Pools** shows open Meteora positions and unclaimed fees, plus Patungan contributions for signed-in users. Signing in loads the connected wallet automatically. Guests can tap **•••** beside the tabs to look up a public Solana address in read-only mode. Tap **Close** to stop viewing it.
+
 ## Explore markets
 
-Wallet shows up to five Solana markets under the payment shortcuts. **All markets** and **DEX pools** lead to the full lists in Invest. The small label next to each heading shows the current mode. After onboarding, change it under **Settings → Market mode**, alongside currency and language. The mode filters discovery and leaves existing holdings visible.
+Open **Invest** to browse tokens or **Invest → Pools** to compare DEX pools. The label beside the Invest heading shows the current mode. After onboarding, change it under **Settings → Market mode**, alongside currency and language. The mode filters discovery and leaves existing holdings visible.
 
 | Mode | Crypto | Solana DEX pools |
 | --- | --- | --- |
@@ -192,9 +196,17 @@ pnpm e2e
 
 ## Design
 
-The landing page and the app fill a phone screen. Desktop centers the same 430 px column on black. Matte black controls pair with lavender for Wallet, green for Patungan, gold for Invest and orange for Ask. The navigation and chat composer reserve space above the device safe area. Exchange, sorting and preference menus open as themed sheets with keyboard support.
+The landing page and first-time setup keep their changing colors. Once you open your wallet, **Settings → App theme** offers Monochrome (default), Purple, Green, Orange and Blue. Your choice applies immediately across tabs, including the market mode selector, and stays in this browser on this device. Token and provider logos keep their original colors.
 
-Barlow Condensed gives headings a distinct shape, while Plus Jakarta Sans keeps price rows and conversation text compact. Whitespace and type separate sections. The sunrise, wallet, coin edges and glyphs are handwritten SVG in [Pocket.tsx](apps/web/components/Pocket.tsx). Token logos use CoinGecko and GeckoTerminal URLs with a dark rim and a glyph or ticker fallback. The app uses local fonts and respects reduced motion.
+<p align="center">
+  <img src="docs/settings.png" width="31%" alt="Five theme swatches in Settings">
+  <img src="docs/purple.png" width="31%" alt="Guest wallet in purple">
+  <img src="docs/purple-payment.png" width="31%" alt="A purple outgoing message with a transfer preview">
+</p>
+
+The wallet takes cues from [PayPal’s mobile dashboard](https://newsroom.paypal-corp.com/2021-10-04-Exploring-the-New-PayPal-App). The balance card and payment shortcuts come first. A fixed navigation bar leaves room for the chat composer and the device safe area. Desktop centers the same 430 px layout on black.
+
+The public screens use Barlow Condensed for display headings. Inside the app, locally hosted Plus Jakarta Sans uses sentence case, dark primary text and gray supporting text. Tabular figures help align prices. Ask places your messages on the right in the selected accent and replies on the left in light gray. Transaction cards use the full chat width for amounts, fees and review actions. The sunrise and wallet artwork are SVGs in [Pocket.tsx](apps/web/components/Pocket.tsx). The theme picker supports arrow keys and the app respects reduced motion.
 
 Design references included Figma's writing on [web typography and color](https://www.figma.com/blog/updating-our-web-system-for-a-new-era/), [UI3 navigation and labeling](https://www.figma.com/blog/our-approach-to-designing-ui3/) and [shared accessible components](https://www.figma.com/blog/figma-pattern-library/).
 

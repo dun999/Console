@@ -34,6 +34,7 @@ export function GuestSession({
 }) {
   const t = useText();
   const [preview, setPreview] = useState<Preview | null>();
+  const [watching, watch] = useState("");
   const [currency, change] = useState("idr");
   useEffect(() => {
     queueMicrotask(() => {
@@ -51,6 +52,8 @@ export function GuestSession({
     <context.Provider
       value={{
         guest: true,
+        watching,
+        watch,
         login,
         address: null,
         me: {
@@ -78,6 +81,7 @@ export function GuestSession({
         async logout() {
           localStorage.removeItem(previewKey);
           localStorage.removeItem("conSOLe.previewLimits");
+          watch("");
           setPreview(null);
         },
       }}

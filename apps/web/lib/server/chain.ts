@@ -24,9 +24,17 @@ export function rpc() {
   ));
 }
 export const key = (value: string) => new PublicKey(value);
-export async function mintDetails(address: string) {
+let publicConnection: Connection | undefined;
+export function readConnection() {
+  if (process.env.SOLANA_RPC_URL) return rpc();
+  return (publicConnection ??= new Connection(
+    "https://api.mainnet-beta.solana.com",
+    { commitment: "confirmed", disableRetryOnRateLimit: true },
+  ));
+}
+export async function mintDetails(address: string, connection = rpc()) {
   const mint = key(address);
-  const info = await rpc().getAccountInfo(mint);
+  const info = await connection.getAccountInfo(mint);
   if (
     !info ||
     ![TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].some((t) => info.owner.equals(t))

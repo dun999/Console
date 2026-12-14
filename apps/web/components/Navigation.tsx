@@ -40,7 +40,7 @@ export type Destination =
         | "agent"
         | "orders";
     }
-  | { page: "coin" | "analysis" | "dex" | "poolBrief"; id: string }
+  | { page: "swap" | "coin" | "analysis" | "dex" | "poolBrief"; id: string }
   | { page: "invest" | "patungan"; id?: string }
   | { page: "send" | "contacts"; address?: string };
 

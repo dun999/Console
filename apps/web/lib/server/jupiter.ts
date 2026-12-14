@@ -51,11 +51,15 @@ export async function jupiter<T>(
   body?: unknown,
   token?: string,
 ) {
+  // Keyless Swap is rate limited. Trigger sessions still require the project key.
+  const apiKey = path.startsWith("swap/v2/")
+    ? process.env.JUPITER_API_KEY
+    : requireEnv("JUPITER_API_KEY");
   const response = await fetch("https://api.jup.ag/" + path, {
     method: body ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": requireEnv("JUPITER_API_KEY"),
+      ...(apiKey ? { "x-api-key": apiKey } : {}),
       ...(token ? { Authorization: "Bearer " + token } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,

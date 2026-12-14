@@ -16,7 +16,7 @@ import { useDiscovery, useMarket } from "./Discovery";
 import { sortPools, type PoolSort } from "@/lib/market-history";
 import { modeInfo } from "./Onboarding";
 import { Picker } from "./Picker";
-import { Go, useNavigation } from "./Navigation";
+import { Go } from "./Navigation";
 import { Status, useSession } from "./Session";
 import { Badge } from "./Badge";
 import { Trend, PoolRow, percent } from "./MarketParts";
@@ -135,21 +135,21 @@ function TokenLine({ item }: { item: Token }) {
     </Go>
   );
 }
-function TokenFeed({ preview = false }: { preview?: boolean }) {
+function TokenFeed() {
   const {
     filters: { mode, tab, q, page },
   } = useDiscovery();
   const { me } = useSession();
   const t = useText();
   const { data, error, mutate } = useMarket<MarketPage>("feed", {
-    tab: preview ? "crypto" : tab,
+    tab,
     mode,
-    q: preview ? "" : q,
-    page: preview ? "1" : String(page),
+    q,
+    page: String(page),
     currency: me.currency,
   });
   if (error || !data) return <Status error={error} retry={mutate} />;
-  const tokens = preview ? data.items.slice(0, 5) : data.items;
+  const tokens = data.items;
   const dates = tokens.map((v) => v.at).filter((x) => x !== null);
   return (
     <>
@@ -173,7 +173,7 @@ function TokenFeed({ preview = false }: { preview?: boolean }) {
           <Attribution at={dates.length ? Math.min(...dates) : undefined} />
         </>
       )}
-      {!preview && <TurnPage more={data.more} />}
+      <TurnPage more={data.more} />
     </>
   );
 }
@@ -291,47 +291,6 @@ function DexFeed() {
   );
 }
 
-export function WalletMarkets() {
-  const t = useText();
-  const { go } = useNavigation();
-  const {
-    update,
-    filters: { mode },
-  } = useDiscovery();
-  return (
-    <section className="explore wallet-markets">
-      <div className="spread market-heading">
-        <h2>{t("Solana markets", "Pasar Solana")}</h2>
-        <span className="mode-label">{modeInfo[mode].label}</span>
-      </div>
-      <TokenFeed preview />
-      <div className="spread market-links">
-        <button
-          type="button"
-          className="inline"
-          onClick={() => {
-            update({ tab: "crypto" });
-            go({ page: "invest" });
-          }}
-        >
-          {t("All markets", "Semua pasar")}
-          <ChevronRight size={17} />
-        </button>
-        <button
-          type="button"
-          className="inline"
-          onClick={() => {
-            update({ tab: "pools" });
-            go({ page: "invest" });
-          }}
-        >
-          {t("DEX pools", "Pool DEX")}
-          <ChevronRight size={17} />
-        </button>
-      </div>
-    </section>
-  );
-}
 export function Explore() {
   const t = useText();
   const {

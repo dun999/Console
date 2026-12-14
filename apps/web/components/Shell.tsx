@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useLayoutEffect, type CSSProperties } from "react";
 import { Brand, useLanguage, language } from "./Common";
+import { ThemeProvider, useAppTheme } from "./Theme";
 import { GuestSession } from "./Guest";
 import { Status, useSession } from "./Session";
 import {
@@ -15,6 +16,7 @@ import {
   History,
 } from "lucide-react";
 import { Wallet, Preferences, Contacts, ActivityFeed, Receive } from "./Wallet";
+import { Swap } from "./Swap";
 import { Send, Investment } from "./Payments";
 import { Pools } from "./Pools";
 import { ConversationProvider } from "./Conversation";
@@ -29,7 +31,6 @@ import {
   screenKey,
   sectionNames,
   sections,
-  themes,
   useNavigation,
   type Destination,
   type Section,
@@ -54,6 +55,7 @@ const currentSection: Record<Destination["page"], Section> = {
   send: "home",
   gift: "home",
   activity: "home",
+  swap: "invest",
   coin: "invest",
   invest: "invest",
   dex: "invest",
@@ -92,15 +94,17 @@ function Entry(props: FrameProps) {
   if (!session.me.mode || (!session.guest && !session.me.handle))
     return <Onboarding switchLanguage={props.switchLanguage} />;
   return (
-    <DiscoveryProvider key={session.me.mode} mode={session.me.mode}>
-      <ConversationProvider>
-        {view.page === "mode" ? (
-          <Onboarding switchLanguage={props.switchLanguage} onClose={back} />
-        ) : (
-          <AppShell {...props} />
-        )}
-      </ConversationProvider>
-    </DiscoveryProvider>
+    <ThemeProvider>
+      <DiscoveryProvider key={session.me.mode} mode={session.me.mode}>
+        <ConversationProvider>
+          {view.page === "mode" ? (
+            <Onboarding switchLanguage={props.switchLanguage} onClose={back} />
+          ) : (
+            <AppShell {...props} />
+          )}
+        </ConversationProvider>
+      </DiscoveryProvider>
+    </ThemeProvider>
   );
 }
 
@@ -109,13 +113,13 @@ function AppShell({ id, switchLanguage }: FrameProps) {
   const session = useSession();
   const current = currentSection[view.page];
   const names = sectionNames(id);
-  const theme = themes[current];
+  const theme = useAppTheme();
   const root = view.page === current && !("id" in view && view.id);
   useLayoutEffect(() => {
     scroller.current?.scrollTo(0, window.history.state?.scrollOffset ?? 0);
   }, [view, scroller]);
   return (
-    <div className="shell" data-theme={theme}>
+    <div className="shell app" data-tone={theme}>
       <div
         className="scroller"
         ref={scroller}
@@ -203,6 +207,8 @@ function Content({
       return <Send address={view.address} />;
     case "gift":
       return <Send gift />;
+    case "swap":
+      return <Swap id={view.id} />;
     case "invest":
       return view.id ? <Investment id={view.id} /> : <Explore />;
     case "patungan":

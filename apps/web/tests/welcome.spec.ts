@@ -236,6 +236,7 @@ test("guests can browse and draft without sending a private request", async ({
     "pools",
     "gifts",
     "swap/quote",
+    "swap/prepare",
     "me",
   ]) {
     expect((await request.post("/api/" + path, { data: {} })).status()).toBe(
@@ -332,9 +333,11 @@ test("discovery modes, token brief and DEX research work before sign-in", async 
     await expect(page.locator(".mode-label")).toHaveText(mode);
   };
   await expect(modeButton).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Tokens" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Pools" })).toBeVisible();
+  await expect(tokens).toHaveCount(0);
+  await tap("Invest");
   await expect(page.locator(".mode-label")).toHaveText("Balanced");
-  await expect(tokens).toHaveCount(5, { timeout: 12000 });
-  await tap("All markets");
   await expect(modeButton).toHaveCount(0);
   await expect(tokens).toHaveCount(25, { timeout: 12000 });
   await changeMode("Safe");
@@ -428,10 +431,19 @@ test("discovery modes, token brief and DEX research work before sign-in", async 
     .filter({ has: page.locator(".identity", { hasText: /^SolanaSOL/ }) })
     .first()
     .click();
-  await expect(page.getByRole("link", { name: "Swap" })).toHaveAttribute(
-    "href",
-    /^https:\/\/jup\.ag\/swap\?buy=So111/,
-  );
+  await expect(page.getByRole("link", { name: "Swap" })).toHaveCount(0);
+  await tap("Swap");
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("heading",{name:"Swap"})).toBeVisible();
+  await page.getByLabel("You pay").fill("2");
+  await expect(page.getByText("Minimum received")).toBeVisible({timeout:12000});
+  await expect(page.locator("output")).toHaveText(/^0[.]\d+$/);
+  await tap("Reverse pair");
+  await expect(page.locator(".swap-token").first()).toHaveText("SOL");
+  await expect(page.getByRole("button",{name:"Confirm and sign"})).toHaveCount(0);
+  await expect(page.locator('a[href*="jup.ag"]')).toHaveCount(0);
+  await tap("Back");
+  await expect(page.getByRole("heading",{name:"Solana",exact:true})).toBeVisible();
   await tap("Ask conSOLe");
   await tap("Full analysis");
   await expect(page.getByRole("meter", { name: "GT Score" })).toBeVisible({
@@ -564,13 +576,170 @@ test("the active mode and bottom indicator move with their selection and respect
   ).toBe("0s");
 });
 
-test("the app frame, coin rims, Settings and custom pickers share the matte palette", async ({
+test("theme follows the wallet across tabs and reloads, leaving setup and public colors intact", async ({
   page,
 }) => {
-  test.skip(
-    process.env.LOCAL_GUEST_ACCESS !== "1",
-    "Requires local guest access",
+  test.skip(process.env.LOCAL_GUEST_ACCESS !== "1", "Local preview");
+  await page.setViewportSize({ width: 320, height: 568 });
+  const app = page.locator(".shell");
+  const tap = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const choice = (name: string) => page.getByRole("radio", { name });
+  await preview(page);
+  await expect(app).toHaveAttribute("data-tone", "monochrome");
+  await expect(page.locator(".wallet-card")).toHaveCSS(
+    "background-color",
+    "rgb(25, 25, 27)",
   );
+  await tap("Settings");
+  await expect(choice("Monochrome")).toBeChecked();
+  await choice("Monochrome").press("ArrowRight");
+  await expect(choice("Purple")).toBeChecked();
+  for (const [theme, color] of [
+    ["Purple", "rgb(105, 54, 205)"],
+    ["Orange", "rgb(187, 70, 12)"],
+    ["Blue", "rgb(23, 90, 203)"],
+    ["Green", "rgb(0, 117, 85)"],
+  ]) {
+    await choice(theme).check();
+    await expect(page.locator(".app-nav [aria-current]")).toHaveCSS(
+      "color",
+      color,
+    );
+  }
+  await page.getByRole("button", { name: /Change mode/ }).click();
+  await expect(app).toHaveAttribute("data-tone", "green");
+  await tap("Back");
+  for (const tab of ["Patungan", "Invest", "Ask", "Wallet"]) {
+    await tap(tab);
+    await expect(app).toHaveAttribute("data-tone", "green");
+    await expect(app).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  }
+  await page.reload();
+  await expect(page.locator(".wallet-card")).toHaveCSS(
+    "background-color",
+    "rgb(0, 117, 85)",
+  );
+  await tap("Settings");
+  await expect(choice("Green")).toBeChecked();
+  await tap("Reset guest setup");
+  await expect(app).toHaveAttribute("data-theme", "plum");
+  await tap("Skip for now");
+  await choice("Safe").click();
+  await expect(app).toHaveAttribute("data-theme", "sage");
+  await page.goto("/");
+  await expect(page.locator(".market")).toHaveAttribute("data-theme", "plum");
+});
+
+test("wallet separates tokens and pools and keeps public lookup optional", async ({
+  page,
+}) => {
+  test.skip(process.env.LOCAL_GUEST_ACCESS !== "1", "Local preview");
+  await page.setViewportSize({ width: 320, height: 568 });
+  const requests: string[] = [];
+  await page.route("**/api/public/portfolio", (route) => {
+    const { section } = route.request().postDataJSON();
+    requests.push(section);
+    return route.fulfill({
+      json:
+        section === "portfolio"
+          ? {
+              total: 50000,
+              holdings: [
+                {
+                  name: "Solana",
+                  symbol: "SOL",
+                  amount: "0.05",
+                  mint: "sol",
+                  value: 50000,
+                },
+              ],
+            }
+          : {
+              patungan: [],
+              missing: [],
+              liquidity: [
+                {
+                  id: "test-pool",
+                  address: "pool",
+                  name: "SOL / USDC",
+                  venue: "DLMM",
+                  balance: 200,
+                  fees: 2,
+                },
+              ],
+            },
+    });
+  });
+  await preview(page);
+  const tab = (name: string) => page.getByRole("tab", { name });
+  const panel = page.getByRole("tabpanel");
+  const lookup = page.getByRole("button", { name: "View a public wallet" });
+  await expect(page.getByLabel("Solana address")).toBeHidden();
+  await expect(panel).toContainText("No tokens yet");
+  await tab("Tokens").press("ArrowRight");
+  await expect(tab("Pools")).toBeFocused();
+  await expect(panel).toContainText("No pool positions yet");
+  await expect(panel).not.toContainText("No tokens yet");
+  await tab("Tokens").click();
+  await lookup.click();
+  await page.keyboard.press("Escape");
+  await expect(lookup).toBeFocused();
+  expect(requests).toEqual([]);
+  await lookup.click();
+  await page
+    .getByLabel("Solana address")
+    .fill("So11111111111111111111111111111111111111112");
+  await page.getByRole("button", { name: "View portfolio" }).click();
+  await expect(panel).toContainText("0.05 SOL");
+  await expect(panel).not.toContainText("Meteora");
+  expect(requests).toEqual(["portfolio"]);
+  await tab("Pools").click();
+  await expect(panel).toContainText("Meteora DLMM");
+  await expect(panel).not.toContainText("0.05 SOL");
+  await tab("Tokens").click();
+  await expect(panel).toContainText("0.05 SOL");
+  await expect(panel).not.toContainText("Meteora");
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toContainText("No tokens yet");
+});
+
+test("a long rupiah balance fits the themed wallet card on a narrow phone", async ({
+  page,
+}) => {
+  test.skip(process.env.LOCAL_GUEST_ACCESS !== "1", "Local preview");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route("**/api/public/portfolio", (route) =>
+    route.fulfill({
+      json:
+        route.request().postDataJSON().section === "portfolio"
+          ? { total: 1234567890987, holdings: [] }
+          : { patungan: [], liquidity: [], missing: [] },
+    }),
+  );
+  await preview(page);
+  await page.getByRole("button", { name: "View a public wallet" }).click();
+  await page
+    .getByLabel("Solana address")
+    .fill("So11111111111111111111111111111111111111112");
+  await page.getByRole("button", { name: "View portfolio" }).click();
+  const balance = page.locator(".hero-balance h1");
+  await expect(balance).toHaveText("Rp1.234.567.890.987");
+  await page.evaluate(() => document.fonts.ready);
+  expect(
+    await balance.evaluate(
+      (node) =>
+        node.scrollWidth <= node.clientWidth &&
+        node.clientHeight <=
+          Math.ceil(parseFloat(getComputedStyle(node).lineHeight)),
+    ),
+  ).toBe(true);
+});
+
+test("app navigation, token rims and currency sheets use the monochrome default", async ({
+  page,
+}) => {
+  test.skip(process.env.LOCAL_GUEST_ACCESS !== "1", "Local preview");
   await page.setViewportSize({ width: 1280, height: 800 });
   await preview(page);
   await expect(page.locator("body")).toHaveCSS(
@@ -579,8 +748,9 @@ test("the app frame, coin rims, Settings and custom pickers share the matte pale
   );
   await expect(page.locator(".app-nav")).toHaveCSS(
     "background-color",
-    "rgb(25, 25, 27)",
+    "rgb(255, 255, 255)",
   );
+  await page.getByRole("button", { name: "Invest", exact: true }).click();
   const first = page.locator(".token-logo").first();
   await expect(first).toBeVisible({ timeout: 12000 });
   expect(
@@ -591,7 +761,7 @@ test("the app frame, coin rims, Settings and custom pickers share the matte pale
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: /Display currency/ }).click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet).toHaveCSS("background-color", "rgb(203, 186, 215)");
+  await expect(sheet).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await sheet.getByRole("button", { name: "USD" }).click();
   await expect(sheet).not.toBeVisible();
   await page.getByRole("button", { name: /Language/ }).click();
@@ -649,16 +819,22 @@ test("Ask drafts a pool, a SOL payment and an adjustable allocation without priv
   await expect(last).toContainText("Who should receive");
   await say("@abian");
   await expect(last).toContainText("They receive");
-  for (const selector of [".chat-user", ".chat-response"]) {
-    await expect(last.locator(selector)).toHaveCSS(
-      "color",
-      "rgb(255, 255, 255)",
-    );
-    await expect(last.locator(selector)).toHaveCSS(
-      "background-color",
-      "rgb(25, 25, 27)",
-    );
-  }
+  await expect(last.locator(".chat-user")).toHaveCSS(
+    "color",
+    "rgb(255, 255, 255)",
+  );
+  await expect(last.locator(".chat-user")).toHaveCSS(
+    "background-color",
+    "rgb(25, 25, 27)",
+  );
+  await expect(last.locator(".chat-response")).toHaveCSS(
+    "color",
+    "rgb(25, 25, 27)",
+  );
+  await expect(last.locator(".chat-response")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
   await expect(last).toContainText("0.000005 SOL");
   await last.getByRole("button", { name: "Fee details", exact: true }).click();
   await expect(last).toContainText("Priority fees and account rent");
@@ -668,8 +844,8 @@ test("Ask drafts a pool, a SOL payment and an adjustable allocation without priv
   await expect(last).toContainText("Cancelled");
   await expect(last.locator(".action-preview")).toHaveCount(0);
   await expect(last.locator(".chat-response")).toHaveCSS(
-    "color",
-    "rgb(255, 255, 255)",
+    "background-color",
+    "rgb(244, 245, 246)",
   );
   await tap("New chat");
   await tap("Allocate $100 conservatively");
@@ -698,4 +874,34 @@ test("Ask drafts a pool, a SOL payment and an adjustable allocation without priv
   expect(
     (await request.post("/api/agent/execute-step", { data: {} })).status(),
   ).toBe(401);
+});
+
+test("public portfolio and quote requests reject private fields and invalid pairs", async ({
+  request,
+}) => {
+  const sol = "So11111111111111111111111111111111111111112";
+  for (const data of [
+    {
+      address: sol,
+      section: "positions",
+      currency: "usd",
+      includePatungan: true,
+    },
+    { address: "wrong", section: "portfolio", currency: "idr" },
+  ]) {
+    expect(
+      (await request.post("/api/public/portfolio", { data })).status(),
+    ).toBe(400);
+  }
+  const buy = { mint: sol, against: "USDC", side: "buy", amount: "2" };
+  for (const data of [
+    { ...buy, against: "SOL" },
+    { ...buy, taker: sol },
+    { ...buy, amount: "0.0000001" },
+  ]) {
+    expect((await request.post("/api/public/swap", { data })).status()).toBe(
+      400,
+    );
+  }
+  expect((await request.get("/api/positions")).status()).toBe(401);
 });

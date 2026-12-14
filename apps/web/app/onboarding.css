@@ -158,7 +158,7 @@
   position: absolute;
   inset: 5px auto 5px 5px;
   width: calc((100% - 10px) / 3);
-  background: var(--ink);
+  background: var(--accent, var(--ink));
   border-radius: 50px;
   transform: translateX(calc(var(--index) * 100%));
   transition:

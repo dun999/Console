@@ -102,6 +102,7 @@ export type Market = {
   at: number;
 };
 export type Holding = {
+  mint: string;
   image: string | null;
   id: string | null;
   symbol: string;
