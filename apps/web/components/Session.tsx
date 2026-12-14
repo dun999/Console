@@ -104,7 +104,12 @@ export function useTransaction(onConfirmed?: (receipt: Completed) => void) {
   function sign() {
     if (!review) return;
     action.run(async () => {
-      const signed = await session.sign(review.transaction);
+      // Start the submit window when the wallet prompt opens, not when the review appeared.
+      const { transaction } = await session.api<{ transaction: string }>(
+        "tx/refresh",
+        { id: review.id, transaction: review.transaction },
+      );
+      const signed = await session.sign(transaction);
       const result = await session.api<Completed>("tx/submit", {
         id: review.id,
         signed,

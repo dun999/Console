@@ -469,6 +469,8 @@ export function ActivityFeed() {
   const t = useText(),
     list = useRead<Activity[]>("activity", 30000);
   const { guest } = useSession();
+  const contacts = useRead<Contact[]>(guest ? null : "contacts");
+  const saved = new Set(contacts.data?.map((c) => c.address));
   if (guest)
     return (
       <section className="center form">
@@ -498,7 +500,7 @@ export function ActivityFeed() {
             <small>
               {new Date(a.created).toLocaleString()} · {a.kind}
             </small>
-            {a.counterparty && (
+            {a.counterparty && contacts.data && !saved.has(a.counterparty) && (
               <Go to={{ page: "contacts", address: a.counterparty }}>
                 {t("Save contact", "Simpan kontak")}
               </Go>

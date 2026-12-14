@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import type { Price } from "@arunika/shared";
-import { walletKind, interpretWallet, deadlineFor } from "../lib/wallet-intent";
+import {
+  walletKind,
+  interpretWallet,
+  deadlineFor,
+  quoteTitle,
+} from "../lib/wallet-intent";
 import { defaultLimits, walletQuote } from "../lib/wallet-quote";
 import { checkSpend } from "../lib/server/spending";
 const now = Date.parse("2026-12-13T15:45:00+07:00");
@@ -151,5 +156,27 @@ describe("Ask wallet tools", () => {
     expect(() => checkSpend(defaultLimits, "100.00000001", "0")).toThrow(
       "per-transaction",
     );
+  });
+  it("reads an unquoted title only when one of the member's pools matches", () => {
+    const titles = ["Liburan Bali", "Bali", "Patungan", "Makan malam"];
+    const contribute = (text: string) =>
+      interpretWallet(quoteTitle(text, titles), "contribute", true, now);
+    expect(
+      contribute("Aku mau ikut patungan Liburan Bali 60 ribu ya"),
+    ).toMatchObject({
+      action: { kind: "contribute", pool: "Liburan Bali", amount: "60000" },
+    });
+    expect(quoteTitle("cancel makan MALAM", titles)).toBe(
+      'cancel "Makan malam"',
+    );
+    // A word inside a longer word, several titles, or no title stays a question.
+    expect(quoteTitle("refund Balinese pool", titles)).toBe(
+      "refund Balinese pool",
+    );
+    expect(quoteTitle("release Bali and Makan malam", titles)).toBe(
+      "release Bali and Makan malam",
+    );
+    expect(contribute("ikut patungan 10 ribu")).toHaveProperty("question");
+    expect(quoteTitle('release "Bali"', titles)).toBe('release "Bali"');
   });
 });

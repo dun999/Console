@@ -15,7 +15,7 @@ import { limit, rows, sql } from "@/lib/server/db";
 import { contacts, recipient } from "@/lib/server/contacts";
 import { portfolio, markets, chart } from "@/lib/server/assets";
 import { prices } from "@/lib/server/price";
-import { submit } from "@/lib/server/operations";
+import { submit, refresh } from "@/lib/server/operations";
 import { prepareSwap } from "@/lib/server/swap";
 import { positions } from "@/lib/server/positions";
 import { transfer, swap } from "@/lib/server/trade";
@@ -134,6 +134,8 @@ async function run(req: NextRequest, path: string) {
       return transfer(m, body, true);
     case "POST tx/transfer":
       return transfer(m, body);
+    case "POST tx/refresh":
+      return refresh(m, body);
     case "POST tx/submit":
       return submit(m, body);
     case "POST swap/prepare":

@@ -24,7 +24,13 @@ import { enforceLimits, entryPrice, targets } from "./order-rules";
 import { prepare } from "./operations";
 import { quoteSwap } from "./trade";
 import { interpretWallet, walletKind } from "../wallet-intent";
-import { planWallet, reviewWallet, type WalletPlan } from "./wallet-plan";
+import { wib } from "../wallet-quote";
+import {
+  planWallet,
+  quotePool,
+  reviewWallet,
+  type WalletPlan,
+} from "./wallet-plan";
 import { checkSpend, settings } from "./spending";
 
 const SYSTEM =
@@ -115,6 +121,9 @@ const aliases: Record<string, string> = {
   apple: "apple-xstock",
   nvidia: "nvidia-xstock",
 };
+// Answer an Indonesian request in Indonesian even when the app is set to English.
+const indonesian =
+  /\b(kirim|ikut|aku|saya|tolong|berapa|harga|jual|beli|batalkan|kembalikan|cairkan|bikin|buat|untuk|dong|setengah|semua|ambil|dana)\b/i;
 export async function plan(m: Member, body: unknown): Promise<AgentResult> {
   const { text, choice, lang } = z
     .object({
@@ -137,10 +146,14 @@ export async function plan(m: Member, body: unknown): Promise<AgentResult> {
     return { message: "Please describe just one action." };
   const kind = local ?? i?.kind;
   if (kind && kind !== "buy" && kind !== "sell" && kind !== "price") {
-    const parsed = interpretWallet(text, kind, lang === "id");
+    const id = lang === "id" || indonesian.test(text);
+    const input = ["contribute", "release", "refund", "cancel"].includes(kind)
+      ? await quotePool(m, text)
+      : text;
+    const parsed = interpretWallet(input, kind, id);
     if ("question" in parsed)
       return { message: parsed.question, follow: parsed.follow };
-    return planWallet(m, parsed.action, lang === "id");
+    return planWallet(m, parsed.action, id);
   }
   if (!i)
     return {
@@ -378,7 +391,7 @@ export async function step(m: Member, id: string) {
     summary: description,
     note:
       "Jupiter holds your deposit in a custodial vault until filled or withdrawn. 1% slippage limit. Expires " +
-      new Date(order.expiresAt).toUTCString(),
+      wib(order.expiresAt),
     at: price.lastUpdatedAt,
   });
 }

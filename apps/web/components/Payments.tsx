@@ -136,7 +136,9 @@ export function Send({
             {t("Continue gift", "Lanjut hadiah")}
           </button>
         ) : (
-          to && (
+          to &&
+          contacts.data &&
+          !contacts.data.some((c) => c.address === to.address) && (
             <Go to={{ page: "contacts", address: to.address }}>
               {t("Save contact", "Simpan kontak")}
             </Go>

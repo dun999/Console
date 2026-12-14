@@ -11,7 +11,11 @@ import { pools, create, poolAction, detail } from "./pools";
 import { currentPrice, publicPrices } from "./price";
 import { transfer, quoteSwap } from "./trade";
 import { checkSpend, settings } from "./spending";
-import type { WalletIntent, PaymentAsset } from "../wallet-intent";
+import {
+  quoteTitle,
+  type WalletIntent,
+  type PaymentAsset,
+} from "../wallet-intent";
 import { walletQuote, feeReserve, type WalletQuote } from "../wallet-quote";
 
 export type WalletPlan = {
@@ -38,6 +42,14 @@ async function available(m: Member) {
     funds(m, "usd-coin"),
   ]);
   return { sol: sol.toFixed(), usdc: usdc.toFixed() };
+}
+
+// Ask reads a pool title from quotes. Without quotes, use the member's own pool titles.
+export async function quotePool(m: Member, text: string) {
+  return quoteTitle(
+    text,
+    (await pools(m)).map((p) => p.title),
+  );
 }
 
 export async function planWallet(
@@ -74,7 +86,9 @@ export async function planWallet(
     );
     if (matches.length !== 1)
       throw new Problem(
-        "Choose one of your Patungan pools by its exact title or address.",
+        id
+          ? "Pilih salah satu patunganmu dengan nama persis atau alamatnya."
+          : "Choose one of your Patungan pools by its exact title or address.",
       );
     details.poolId = matches[0].address;
     const p = await detail(details.poolId);
@@ -91,7 +105,11 @@ export async function planWallet(
             p.creator === m.address &&
             (action.kind === "release" ? reached : !reached);
     if (!eligible)
-      throw new Problem("This action is unavailable for this Patungan.");
+      throw new Problem(
+        id
+          ? "Aksi ini tidak tersedia untuk patungan ini."
+          : "This action is unavailable for this Patungan.",
+      );
     preview.rows.push(["Pool", p.address]);
     if (action.kind === "release") {
       preview.rows.push(

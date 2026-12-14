@@ -63,6 +63,42 @@ export async function prepare(
         : ""),
   };
 }
+// A blockhash lasts about a minute, and the wallet prompt only returns after its
+// success screen is closed. Give a reviewed transaction a fresh blockhash just
+// before signing so the time spent on the review screen does not expire it.
+export async function refresh(m: Member, body: unknown) {
+  const { id, transaction } = z
+    .object({ id: z.uuid(), transaction: z.string().max(10000) })
+    .parse(body);
+  const op = await one<Operation>(
+    sql`select * from operations where id=${id} and owner=${m.id} and status='prepared'`,
+  );
+  if (!op)
+    throw new Problem(
+      "Expired or already submitted. Check activity before retrying.",
+      409,
+    );
+  const d = op.details;
+  // Jupiter builds and tracks its own transactions, so they cannot be rebuilt here.
+  if (d.swapId || d.order || d.cancel) return { transaction };
+  const tx = VersionedTransaction.deserialize(
+    Buffer.from(transaction, "base64"),
+  );
+  if (digest(tx) !== op.digest)
+    throw new Problem("The transaction changed. Review it again.", 409);
+  tx.message.recentBlockhash = (await rpc().getLatestBlockhash()).blockhash;
+  const fresh = Buffer.from(tx.serialize()).toString("base64");
+  await inspect(m.address, fresh);
+  const [updated] = await db().execute(
+    sql`update operations set digest=${digest(tx)},created=now() where id=${id} and owner=${m.id} and status='prepared' returning id`,
+  );
+  if (!updated)
+    throw new Problem(
+      "Expired or already submitted. Check activity before retrying.",
+      409,
+    );
+  return { transaction: fresh };
+}
 const execution = z.object({
   signature: z.string(),
   status: z.literal("Success"),

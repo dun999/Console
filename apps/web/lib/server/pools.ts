@@ -27,6 +27,7 @@ import { recipient } from "./contacts";
 import { currentPrice } from "./price";
 import { prepare } from "./operations";
 import { z } from "zod";
+import { wib } from "../wallet-quote";
 const mint = key(usdc);
 function program() {
   if (requireEnv("NEXT_PUBLIC_ARUNIKA_PROGRAM_ID") !== idl.address)
@@ -156,7 +157,7 @@ export async function create(
       "Recipient " +
       recipientAddress +
       " · " +
-      new Date(deadline * 1000).toUTCString(),
+      wib(deadline * 1000),
     create: {
       title,
       goal: fixed,

@@ -11,6 +11,16 @@ import {
 import type { Amount, PaymentAsset, WalletIntent } from "./wallet-intent";
 
 export const defaultLimits: SpendLimits = { perAction: 100, daily: 300 };
+// Deadlines and expiries are shown in Jakarta time everywhere, as in the app.
+export const wib = (ms: number, id = false) =>
+  new Intl.DateTimeFormat(id ? "id-ID" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(ms) + " WIB";
 export const feeReserve = "0.01";
 export type Available = { sol: string; usdc: string };
 export type WalletQuote = {
@@ -200,17 +210,7 @@ export function walletQuote(
     rows.push(
       [t("Name", "Nama"), action.title],
       [t("Goal", "Target"), requested + " ≈ " + qty.toFixed() + " USDC"],
-      [
-        t("Closes", "Berakhir"),
-        new Intl.DateTimeFormat(id ? "id-ID" : "en-GB", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          timeZone: "Asia/Jakarta",
-        }).format(action.deadline * 1000) + " WIB",
-      ],
+      [t("Closes", "Berakhir"), wib(action.deadline * 1000, id)],
       [
         t("Release to", "Penerima"),
         action.recipient || t("My wallet", "Dompet saya"),

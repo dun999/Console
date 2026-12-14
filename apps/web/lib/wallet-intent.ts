@@ -40,6 +40,31 @@ const commands: [WalletKind, RegExp][] = [
   ["gift", /\b(gift|hadiah(?:kan)?|kado)\b/i],
   ["send", /\b(send|pay|transfer|kirim(?:kan)?|bayar|wire|remit)\b/i],
 ];
+const generic = new Set(["patungan", "pool"]);
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Quote the one pool title an unquoted request names, so it reads as if the
+// member had typed the quotes. Leave the text alone when none or several match.
+// A pool named just "Patungan" or "Pool" still needs quotes: those are commands.
+export function quoteTitle(text: string, titles: string[]) {
+  if (/["“”]/.test(text) || /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/.test(text))
+    return text;
+  const found = new Map<string, { pattern: RegExp; title: string }>();
+  for (const title of titles
+    .map((t) => t.trim())
+    .filter((t) => t && !generic.has(t.toLowerCase()) && !/["“”]/.test(t))) {
+    const pattern = new RegExp(
+      "(?<![\\p{L}\\p{N}])" + escape(title) + "(?![\\p{L}\\p{N}])",
+      "iu",
+    );
+    if (pattern.test(text)) found.set(title.toLowerCase(), { pattern, title });
+  }
+  const keys = [...found.keys()];
+  // A longer title wins over a shorter one inside it.
+  const names = keys.filter((a) => !keys.some((b) => b !== a && b.includes(a)));
+  if (names.length !== 1) return text;
+  const { pattern, title } = found.get(names[0])!;
+  return text.replace(pattern, () => '"' + title + '"');
+}
 export function walletKind(text: string) {
   text = text
     .replace(/"[^"]*"|@\w+|\b[\w-]+\.sol\b/gi, " ")
