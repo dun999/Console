@@ -32,7 +32,8 @@ export type Destination =
         | "diary"
         | "receive"
         | "gift"
-        | "agent";
+        | "agent"
+        | "learn";
     }
   | {
       page: "swap" | "coin" | "analysis" | "dex" | "poolBrief" | "unwrap";

@@ -6,6 +6,7 @@ import { Brand, useLanguage, language } from "./Common";
 import { ThemeProvider, useAppTheme } from "./Theme";
 import { CallLock } from "./CallLock";
 import { DiaryScreen } from "./Diary";
+import { LearnScreen } from "./Learn";
 import { GuestSession } from "./Guest";
 import { Status, useSession } from "./Session";
 import {
@@ -60,6 +61,7 @@ const currentSection: Record<Destination["page"], Section> = {
   notifications: "home",
   unwrap: "home",
   diary: "home",
+  learn: "invest",
   swap: "invest",
   coin: "invest",
   invest: "invest",
@@ -237,6 +239,8 @@ function Content({
       return <Contacts address={view.address} />;
     case "diary":
       return <DiaryScreen />;
+    case "learn":
+      return <LearnScreen />;
     case "notifications":
       return <Notifications />;
     case "unwrap":

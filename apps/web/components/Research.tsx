@@ -1,4 +1,5 @@
 "use client";
+import { TokenPractice } from "./Learn";
 import { useState, type ReactNode } from "react";
 import { Check, Copy, MessageCircle, ArrowUpRight } from "lucide-react";
 import { short } from "@arunika/shared";
@@ -364,6 +365,7 @@ export function CoinScreen({
                   </Go>
                 )}
           </div>
+          {listed && !stock && <TokenPractice item={item} />}
           <PriceChart item={item} source={listed ? "coin" : "contract"} />
           {!listed && (
             <p className="note">

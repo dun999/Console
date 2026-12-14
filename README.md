@@ -70,6 +70,17 @@ Stocks and ETFs use the Solana-mapped xStocks category and CoinGecko's tokenized
 
 **Swap ↗** opens Jupiter with the selected Solana mint for external swaps. Supported signed-in trades use conSOLe’s review flow. **Deposit ↗** opens the pool on a supported DEX. Check both mints, pool address and terms before signing at the venue. Other pools have a copyable address and a GeckoTerminal link.
 
+## Learn mode
+
+Many people lose money in crypto because blockchains feel too complex to understand, so a fake support call or a "guaranteed profit" group sounds believable. **Learn mode** lets anyone build market sense before risking real money. Open it from **Invest → Learn** or the card on the wallet screen. Guests can use it too.
+
+- **Practice balance.** You start with $1,000 of pretend money, shown in your currency. Buy and sell coins from your market mode at real CoinGecko prices, or at the live stream price when the plan includes it. Every practice trade pays a 0.3% fee, like a DEX swap. The card shows profit or loss, an equity line and the maximum drawdown, the largest fall from your best balance.
+- **Practice on token pages.** Turn this on to add a practice ticket to every listed coin in Invest.
+- **Crypto from scratch.** Seven short lessons cover what a blockchain is, seed phrases, guaranteed-profit and fake-support scams, fake tokens and rug pulls, pump-and-dump whales, and volatility. Several link to the matching feature: call protection, token safety data and whale questions in Ask.
+- **Spot the scam.** A five-question quiz explains each answer.
+
+The practice book is a zustand store saved in the browser's local storage. It never reaches the server or the wallet. **Reset practice** starts over.
+
 ## Ask conSOLe
 
 <p align="center">

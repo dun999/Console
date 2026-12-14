@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  Search,
+  X,
+} from "lucide-react";
 import {
   tabs,
   views,
@@ -384,7 +390,13 @@ export function Explore() {
     <section className="explore" aria-label={header}>
       <div className="spread market-heading">
         <h1>{header}</h1>
-        <span className="mode-label">{modeInfo[mode].label}</span>
+        <span className="inline">
+          <Go className="learn-chip inline" to="learn">
+            <GraduationCap size={16} aria-hidden />
+            {t("Learn", "Belajar")}
+          </Go>
+          <span className="mode-label">{modeInfo[mode].label}</span>
+        </span>
       </div>
       <div
         className="market-tabs"

@@ -19,6 +19,7 @@ import {
   tokenSecurity,
 } from "@/lib/server/dex";
 import { Problem } from "@/lib/server/errors";
+import { prices } from "@/lib/server/price";
 
 const input = z
   .object({
@@ -32,6 +33,7 @@ const input = z
       "pools",
       "pool",
       "insights",
+      "quotes",
     ]),
     mode: z.enum(modes).default("balanced"),
     tab: z.enum(tabs).exclude(["pools"]).default("crypto"),
@@ -49,6 +51,8 @@ const input = z
     view: z.enum(views).default("top"),
     days: z.enum(["1", "7", "30", "365"]).default("7"),
     id: z.string().max(150).optional(),
+    // Learn mode prices practice holdings by coin id.
+    ids: z.string().max(1600).optional(),
   })
   .strict();
 
@@ -56,6 +60,15 @@ async function read(params: z.output<typeof input>) {
   const { topic, mode, tab, page, currency, q, id } = params;
   if ((id && /^0x/i.test(id)) || /^0x[0-9a-f]{40}$/i.test(q))
     throw new Problem("Expected a Solana address.");
+  if (topic === "quotes") {
+    const list = z
+      .array(coinId)
+      .min(1)
+      .max(20)
+      .safeParse((params.ids ?? "").split(",").filter(Boolean));
+    if (!list.success) throw new Problem("Invalid coins.");
+    return prices(list.data, currency);
+  }
   if (topic === "feed") {
     const contract =
       mode === "degen" && tab === "crypto" ? parseContract(q) : null;

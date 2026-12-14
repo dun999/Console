@@ -74,7 +74,8 @@ type Topic =
   | "pool"
   | "insights"
   | "poolHistory"
-  | "liquidity";
+  | "liquidity"
+  | "quotes";
 export function useMarket<T>(
   topic: Topic,
   params: Record<string, string> | null,
@@ -105,6 +106,7 @@ export function useMarket<T>(
         "history",
         "poolHistory",
         "liquidity",
+        "quotes",
       ].includes(topic)
         ? 120000
         : 0,

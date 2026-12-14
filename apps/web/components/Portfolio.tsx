@@ -1,7 +1,13 @@
 "use client";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import useSWR from "swr";
-import { ChartPie, ChevronRight, Coins, Layers } from "lucide-react";
+import {
+  ChartPie,
+  ChevronRight,
+  Coins,
+  GraduationCap,
+  Layers,
+} from "lucide-react";
 import { money, type Portfolio } from "@arunika/shared";
 import type { Positions } from "@/lib/server/positions";
 import type { Performance } from "@/lib/explore";
@@ -292,6 +298,16 @@ export function PortfolioSections({
         </section>
       )}
       {actions}
+      <Go to="learn" className="spread diary-link">
+        <span className="inline">
+          <GraduationCap size={20} />
+          {t(
+            "Learn mode · practice with pretend money",
+            "Mode belajar · latihan dengan uang pura-pura",
+          )}
+        </span>
+        <ChevronRight size={18} />
+      </Go>
       {(!guest || !owner) && (
         <Go to="diary" className="spread diary-link">
           <span className="inline">
