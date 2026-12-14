@@ -50,7 +50,13 @@ export function SwitchLanguage({ onClick }: { onClick: () => void }) {
     </button>
   );
 }
-export function Attribution({ at }: { at?: number }) {
+export function Attribution({
+  at,
+  showArrow = true,
+}: {
+  at?: number;
+  showArrow?: boolean;
+}) {
   const t = useText();
   return (
     <div className="attribution">
@@ -70,7 +76,7 @@ export function Attribution({ at }: { at?: number }) {
         target="_blank"
         rel="noreferrer"
       >
-        Data provided by CoinGecko <ArrowUpRight size={14} />
+        Data provided by CoinGecko {showArrow && <ArrowUpRight size={14} />}
       </a>
     </div>
   );

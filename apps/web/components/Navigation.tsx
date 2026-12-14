@@ -13,12 +13,6 @@ import {
 
 export const sections = ["home", "patungan", "invest", "agent"] as const;
 export type Section = (typeof sections)[number];
-export const themes = {
-  home: "plum",
-  patungan: "sage",
-  invest: "cocoa",
-  agent: "peach",
-} as const;
 export function sectionNames(id: boolean) {
   return {
     home: id ? "Dompet" : "Wallet",

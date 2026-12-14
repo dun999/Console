@@ -96,7 +96,11 @@ function ModeSlider({
   );
 }
 
-type SetupProps = { switchLanguage: () => void; onClose?: () => void };
+type SetupProps = {
+  switchLanguage: () => void;
+  onClose?: () => void;
+  skipWelcome?: boolean;
+};
 function Frame({
   children,
   step,
@@ -150,7 +154,11 @@ function Frame({
   );
 }
 
-export function Onboarding({ switchLanguage, onClose }: SetupProps) {
+export function Onboarding({
+  switchLanguage,
+  onClose,
+  skipWelcome,
+}: SetupProps) {
   const t = useText();
   const session = useSession();
   const { me } = session;
@@ -158,7 +166,11 @@ export function Onboarding({ switchLanguage, onClose }: SetupProps) {
   const [handle, edit] = useState(me.handle ?? "");
   const [mode, choose] = useState<Mode>(me.mode ?? "balanced");
   const [step, setStep] = useState(
-    me.mode || (!session.guest && me.handle) ? 3 : login ? 1 : 2,
+    me.mode || (!session.guest && me.handle)
+      ? 3
+      : login && !skipWelcome
+        ? 1
+        : 2,
   );
   const { busy, error, run, setError } = useAction();
   const go = (next: number) => {

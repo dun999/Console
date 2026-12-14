@@ -6,7 +6,7 @@ import {
   useWallets,
 } from "@privy-io/react-auth/solana";
 import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
-import { type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import useSWR, { SWRConfig } from "swr";
 import { context, Status, type RequestFn, type Connection } from "./Session";
 import { GuestSession } from "./Guest";
@@ -17,10 +17,18 @@ const url =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL ||
   "https://api.mainnet-beta.solana.com";
 const connectors = toSolanaWalletConnectors();
-type AuthProps = { children: ReactNode };
-function Connected({ children }: AuthProps) {
+type AuthProps = { children: ReactNode; signIn: boolean };
+function Connected({ children, signIn }: AuthProps) {
   const { ready, login, logout, authenticated, getAccessToken, user } =
     usePrivy();
+  // Consume the landing button once. Closing the modal or signing out must
+  // leave the normal welcome screen usable without reopening it.
+  const requested = useRef(signIn);
+  useEffect(() => {
+    if (!ready || !requested.current) return;
+    requested.current = false;
+    if (!authenticated) login();
+  }, [authenticated, ready, login]);
   const { wallets, ready: walletsReady } = useWallets();
   const { signTransaction } = useSignTransaction();
   const t = useText();

@@ -52,25 +52,13 @@ for (const width of [320, 390, 768, 1440, 1920])
           /unavailable|Updating/,
         );
     }
-    await page.getByRole("button", { name: "Next asset" }).click();
+    await page.getByRole("button", { name: "Solana SOL" }).click();
     await expect(page.getByRole("heading", { name: "Solana" })).toBeVisible();
   });
-test("language persists when opening the app from a landing tab", async ({
-  page,
-}) => {
+test("language persists when continuing as a guest", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /switch to Indonesian/i }).click();
-  await expect(page.getByText("Buka dompet")).toBeVisible();
-  const menu = page.getByRole("navigation", { name: "Menu utama" });
-  await menu.getByRole("button", { name: "Patungan" }).click();
-  await expect(page.getByRole("heading", { name: "Patungan" })).toBeVisible();
-  await menu.getByRole("button", { name: "Dompet" }).click();
-  await expect(page.getByRole("heading", { name: "Dompetmu" })).toBeVisible();
-  await expect(page).toHaveURL("/");
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: "Buka aplikasi" })
-    .click();
+  await page.getByRole("link", { name: "Lanjut sebagai tamu" }).click();
   await expect(page).toHaveURL("/app");
   await expect(page.getByLabel("Nama pengguna")).toBeVisible();
   await page.getByRole("button", { name: "Lewati dulu" }).click();
@@ -134,37 +122,44 @@ test("the asset picker supports arrow keys and wraps both ways", async ({
   await expect(sol).toHaveAttribute("aria-pressed", "true");
 });
 
-test("landing tabs switch in place and preserve the selected market", async ({
+test("the landing page has a simple token picker and separate entry actions", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 680 });
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
-  await page.getByRole("button", { name: "Bitcoin cbBTC" }).click();
-  const menu = page.getByRole("navigation", { name: "Main menu" });
-  const historyLength = await page.evaluate(() => history.length);
-  for (const [tab, heading, theme] of [
-    ["Wallet", "Your wallet", "plum"],
-    ["Patungan", "Patungan", "sage"],
-    ["Invest", "Invest", "cocoa"],
-    ["Ask", "Ask conSOLe", "peach"],
-    ["Markets", "Bitcoin", "cocoa"],
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(
+    page.locator(
+      ".market .lucide-arrow-up-right, .market .lucide-arrow-down-right",
+    ),
+  ).toHaveCount(0);
+  const picker = page.getByRole("group", { name: "Choose asset" });
+  await expect(picker.getByRole("button")).toHaveCount(4);
+  const guest = page.getByRole("link", { name: "Continue as guest" });
+  await expect(guest).toHaveAttribute("href", "/app?entry=guest");
+  const signIn = page.getByRole("link", { name: "Sign in" });
+  if (await signIn.count()) {
+    await expect(signIn).toHaveAttribute("href", "/app?entry=signin");
+    await expect(signIn).toBeInViewport({ ratio: 1 });
+  }
+  for (const [token, theme] of [
+    ["Bitcoin cbBTC", "cocoa"],
+    ["USD Coin USDC", "sage"],
+    ["Jupiter JUP", "peach"],
+    ["Solana SOL", "plum"],
   ]) {
-    const button = menu.getByRole("button", { name: tab, exact: true });
+    const button = picker.getByRole("button", { name: token });
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
-    await expect(page).toHaveURL("/");
+    await expect(button.locator(".token-logo")).toHaveCSS(
+      "outline-style",
+      "none",
+    );
     await expect(page.locator(".market")).toHaveAttribute("data-theme", theme);
-    await expect(
-      page.getByRole("heading", { name: heading, exact: true }),
-    ).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(320);
+    await expect(guest).toBeInViewport({ ratio: 1 });
+    await expect(page).toHaveURL("/");
   }
-  expect(await page.evaluate(() => history.length)).toBe(historyLength);
-  await page.getByRole("link", { name: "Open wallet" }).click();
-  await expect(page).toHaveURL("/app");
 });
 
 test("former screen links lead to the shared app", async ({ request }) => {

@@ -73,31 +73,48 @@ const currentSection: Record<Destination["page"], Section> = {
 export function Shell({
   initial,
   guest,
+  entryMode,
 }: {
   initial: Destination;
   guest: boolean;
+  entryMode?: "guest" | "signin";
 }) {
   const { id, switchLanguage } = useLanguage();
-  const entry = <Entry switchLanguage={switchLanguage} id={id} />;
+  const entry = (
+    <Entry
+      switchLanguage={switchLanguage}
+      id={id}
+      skipWelcome={entryMode === "guest"}
+    />
+  );
   return (
     <language.Provider value={id}>
       <CallLock />
       <AppNavigation initial={initial}>
-        {guest || !process.env.NEXT_PUBLIC_PRIVY_APP_ID ? (
+        {(guest && entryMode !== "signin") ||
+        !process.env.NEXT_PUBLIC_PRIVY_APP_ID ? (
           <GuestSession>{entry}</GuestSession>
         ) : (
-          <Auth>{entry}</Auth>
+          <Auth signIn={entryMode === "signin"}>{entry}</Auth>
         )}
       </AppNavigation>
     </language.Provider>
   );
 }
 type FrameProps = { id: boolean; switchLanguage: () => void };
-function Entry(props: FrameProps) {
+function Entry({
+  skipWelcome,
+  ...props
+}: FrameProps & { skipWelcome: boolean }) {
   const session = useSession();
   const { view, back } = useNavigation();
   if (!session.me.mode || (!session.guest && !session.me.handle))
-    return <Onboarding switchLanguage={props.switchLanguage} />;
+    return (
+      <Onboarding
+        switchLanguage={props.switchLanguage}
+        skipWelcome={skipWelcome}
+      />
+    );
   return (
     <ThemeProvider>
       <DiscoveryProvider key={session.me.mode} mode={session.me.mode}>

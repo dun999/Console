@@ -21,7 +21,7 @@ These browser captures show live quotes at the time of capture. The app loads cu
   <img src="docs/mode.png" width="28%" alt="Safe, Balanced and Degen on the mode selector">
 </p>
 
-1. Sign in with Privy or choose **Continue as guest**. The local guest shortcut opens the handle step directly.
+1. Choose **Sign in** on the landing page to open Privy, or **Continue as guest** to go straight to the handle step. Without a public Privy app ID, only the guest option is available.
 2. Claim a unique @handle. Guests can try a name locally or skip this step. A guest name never reserves a handle.
 3. Tap or drag the mode selector, then select **Open wallet**. The selector supports arrow keys, Home and End. Existing members who already have a handle start at the mode step.
 
@@ -120,7 +120,7 @@ pnpm dev
 
 [Markets](http://localhost:3000/) uses CoinGecko's rate-limited public API by default. It shows a retry action when prices are unavailable. [Health](http://localhost:3000/api/health) reports the database, RPC and price checks separately from whether credentials exist. A working public page does not establish that the wallet or trades work.
 
-The landing tabs update [the homepage](http://localhost:3000/) in place. [Open the app](http://localhost:3000/app) to use the wallet, Patungan, Invest and Ask. The app keeps the address at `/app` and supports browser Back and Forward between screens.
+Select a token on [the homepage](http://localhost:3000/) to change its price, artwork and background color. [Open the app](http://localhost:3000/app) to use the wallet, Patungan, Invest and Ask. The app keeps the address at `/app` and supports browser Back and Forward between screens.
 
 Public market research is available before sign-in. To skip Privy initialization entirely on localhost or loopback addresses, set `LOCAL_GUEST_ACCESS=1` in `apps/web/.env.local` and restart the server. Private account data and transactions still require authentication. Set the flag to `0` and restart to enable configured sign-in. The app name defaults to conSOLe and can be set with `NEXT_PUBLIC_APP_NAME` before building.
 
@@ -219,7 +219,7 @@ The landing page and first-time setup keep their changing colors. Once you open 
 
 The wallet takes cues from [PayPal’s mobile dashboard](https://newsroom.paypal-corp.com/2021-10-04-Exploring-the-New-PayPal-App). The balance card and payment shortcuts come first. A fixed navigation bar leaves room for the chat composer and the device safe area. Desktop centers the same 430 px layout on black.
 
-The public screens use Barlow Condensed for display headings. Inside the app, locally hosted Plus Jakarta Sans uses sentence case, dark primary text and gray supporting text. Tabular figures help align prices. Ask places your messages on the right in the selected accent and replies on the left in light gray. Transaction cards use the full chat width for amounts, fees and review actions. The sunrise and wallet artwork are SVGs in [Pocket.tsx](apps/web/components/Pocket.tsx). The theme picker supports arrow keys and the app respects reduced motion.
+The landing page uses Plus Jakarta Sans. First-time setup uses Barlow Condensed for display headings. Inside the app, locally hosted Plus Jakarta Sans uses sentence case, dark primary text and gray supporting text. Tabular figures help align prices. Ask places your messages on the right in the selected accent and replies on the left in light gray. Transaction cards use the full chat width for amounts, fees and review actions. The sunrise and wallet artwork are SVGs in [Pocket.tsx](apps/web/components/Pocket.tsx). The theme picker supports arrow keys and the app respects reduced motion.
 
 Design references included Figma's writing on [web typography and color](https://www.figma.com/blog/updating-our-web-system-for-a-new-era/), [UI3 navigation and labeling](https://www.figma.com/blog/our-approach-to-designing-ui3/) and [shared accessible components](https://www.figma.com/blog/figma-pattern-library/).
 
