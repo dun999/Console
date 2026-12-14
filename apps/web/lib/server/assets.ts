@@ -1,0 +1,220 @@
+import {
+  assets,
+  sol,
+  usdc,
+  displayUnits,
+  short,
+  type Portfolio,
+  type Holding,
+} from "@arunika/shared";
+import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
+import { z } from "zod";
+import Decimal from "decimal.js";
+import { featuredIcons, iconURL } from "../icons";
+import { gecko, prices, keyedPrices } from "./price";
+import type { Member } from "./auth";
+import { rpc, key, mintDetails } from "./chain";
+import { Problem } from "./errors";
+const market = z.object({
+  id: z.string(),
+  name: z.string(),
+  symbol: z.string(),
+  current_price: z.number().nullable(),
+  price_change_percentage_24h: z.number().nullable(),
+  last_updated: z.string().nullable(),
+});
+const registrySchema = z.array(
+  z.object({
+    id: z.string(),
+    symbol: z.string(),
+    name: z.string(),
+    platforms: z
+      .object({
+        solana: z.string().nullish(),
+      })
+      .optional(),
+  }),
+);
+export function coinDirectory() {
+  return gecko("coins/list?include_platform=true", registrySchema, 86400);
+}
+export async function registry() {
+  return (await coinDirectory()).filter((i) => i.platforms?.solana);
+}
+export async function markets(currency: string, stocks: boolean) {
+  const filter = stocks
+    ? "category=xstocks-ecosystem"
+    : "ids=" + assets.map((a) => a.id).join(",");
+  const list = await gecko(
+    "coins/markets?vs_currency=" + currency + "&" + filter + "&per_page=100",
+    z.array(market),
+    120,
+  );
+  const ids = stocks ? new Set((await registry()).map((i) => i.id)) : null;
+  return list.flatMap((item) =>
+    item.current_price && item.last_updated && (!ids || ids.has(item.id))
+      ? [
+          {
+            id: item.id,
+            name: item.name,
+            symbol: item.symbol.toUpperCase(),
+            price: item.current_price,
+            change: item.price_change_percentage_24h,
+            at: Date.parse(item.last_updated),
+          },
+        ]
+      : [],
+  );
+}
+export async function tradable(id: string, stocks: boolean) {
+  const crypto = assets.find((a) => a.id === id);
+  const item =
+    crypto ??
+    (stocks ? (await markets("usd", true)).find((a) => a.id === id) : null);
+  if (!item) throw new Problem("Asset unavailable or restricted.", 403);
+  const address = await mintAddress(id);
+  return {
+    ...(await mintDetails(address)),
+    symbol: item.symbol,
+    id,
+    stock: !crypto,
+  };
+}
+export async function mintAddress(id: string) {
+  if (id === "solana") return sol;
+  if (id === "usd-coin") return usdc;
+  return (
+    await gecko(
+      "coins/" +
+        id +
+        "?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false",
+      z.object({
+        detail_platforms: z.object({
+          solana: z.object({ contract_address: z.string() }),
+        }),
+      }),
+      86400,
+    )
+  ).detail_platforms.solana.contract_address;
+}
+async function holdingImages(ids: string[]) {
+  const icons = new Map<string, string | null>(Object.entries(featuredIcons));
+  const missing = ids.filter((id) => !icons.has(id)).sort();
+  if (missing.length) {
+    const list = await gecko(
+      "coins/markets?vs_currency=usd&per_page=250&ids=" +
+        encodeURIComponent(missing.join(",")),
+      z.array(z.object({ id: z.string(), image: z.string().nullish() })),
+      86400,
+    ).catch(() => []);
+    for (const { id, image } of list) icons.set(id, iconURL(image));
+  }
+  return icons;
+}
+export async function portfolio(m: Member): Promise<Portfolio> {
+  const address = key(m.address);
+  const [native, legacy, extended] = await Promise.all([
+    rpc().getBalance(address),
+    ...[TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].map((programId) =>
+      rpc().getParsedTokenAccountsByOwner(address, { programId }),
+    ),
+  ] as const);
+  const held = new Map<string, Decimal>();
+  if (native) held.set(sol, displayUnits(BigInt(native), 9));
+  for (const row of [...legacy.value, ...extended.value]) {
+    const { mint, tokenAmount } = z
+      .object({
+        mint: z.string(),
+        tokenAmount: z.object({ uiAmountString: z.string() }),
+      })
+      .parse(row.account.data.parsed.info);
+    const amount = new Decimal(tokenAmount.uiAmountString);
+    if (amount.gt(0)) held.set(mint, amount.add(held.get(mint) ?? 0));
+  }
+  if (!held.size) return { holdings: [], total: 0, partial: false };
+  const byMint = new Map(
+    (await registry()).map((a) => [a.platforms?.solana, a]),
+  );
+  byMint.set(sol, { id: "solana", name: "Solana", symbol: "SOL" });
+  byMint.set(usdc, { id: "usd-coin", name: "USD Coin", symbol: "USDC" });
+  const list = Array.from(held.entries());
+  const ids = list
+    .flatMap(([mint]) => byMint.get(mint)?.id ?? [])
+    .slice(0, 250);
+  const [quotes, icons] = await Promise.all([
+    prices(ids, m.currency).catch(() => []),
+    holdingImages(ids),
+  ]);
+  const unknown = list
+    .filter(([mint]) => !byMint.has(mint))
+    .slice(0, 30)
+    .map(([mint]) => mint);
+  const extra =
+    keyedPrices && unknown.length
+      ? await unknownPrices(unknown, m.currency).catch(
+          () => new Map<string, number>(),
+        )
+      : new Map<string, number>();
+  let total = new Decimal(0);
+  const holdings: Holding[] = list
+    .map(([mint, amount]) => {
+      const asset = byMint.get(mint),
+        price = quotes.find((q) => q.id === asset?.id);
+      const value = price?.value ?? extra.get(mint);
+      if (value) total = total.add(amount.mul(value));
+      return {
+        id: asset?.id ?? null,
+        image: asset ? (icons.get(asset.id) ?? null) : null,
+        symbol: asset?.symbol.toUpperCase() ?? short(mint),
+        name: asset?.name ?? "Unknown token",
+        amount: amount.toFixed(),
+        value: value ? amount.mul(value).toNumber() : null,
+        change: price?.change ?? null,
+      };
+    })
+    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+  return {
+    total: holdings.some((h) => h.value != null) ? total.toNumber() : null,
+    partial: holdings.some((h) => h.value == null),
+    holdings,
+    at: quotes.length
+      ? Math.min(...quotes.map((p) => p.lastUpdatedAt))
+      : undefined,
+  };
+}
+export async function unknownPrices(addresses: string[], currency: string) {
+  const data = await gecko(
+    "onchain/simple/networks/solana/token_price/" + addresses.join(","),
+    z.object({
+      data: z.object({
+        attributes: z.object({
+          token_prices: z.record(z.string(), z.coerce.number()),
+        }),
+      }),
+    }),
+  );
+  const { rates } = await gecko(
+    "exchange_rates",
+    z.object({
+      rates: z.record(z.string(), z.object({ value: z.number().positive() })),
+    }),
+  );
+  const factor = rates[currency].value / rates.usd.value;
+  return new Map(
+    Object.entries(data.data.attributes.token_prices).map(([address, v]) => [
+      address,
+      v * factor,
+    ]),
+  );
+}
+export async function chart(id: string, days: string, currency: string) {
+  z.enum(["1", "7", "30", "365"]).parse(days);
+  z.string()
+    .regex(/^[a-z0-9][a-z0-9._-]{0,149}$/)
+    .parse(id);
+  return gecko(
+    "coins/" + id + "/market_chart?vs_currency=" + currency + "&days=" + days,
+    z.object({ prices: z.array(z.tuple([z.number(), z.number()])) }),
+    600,
+  );
+}

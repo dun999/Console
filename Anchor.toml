@@ -1,0 +1,5 @@
+[programs.localnet]
+arunika = "EqdNkDenDoG3RKofP5o5rDA1yVY6LrRt5Fn7R8JqcQ4N"
+[provider]
+cluster = "Localnet"
+wallet = "~/.config/solana/id.json"

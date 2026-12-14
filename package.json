@@ -1,0 +1,22 @@
+{
+  "name": "arunika",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "start": "pnpm --filter web start",
+    "lint": "pnpm --filter web lint",
+    "typecheck": "pnpm --filter web typecheck",
+    "test": "pnpm --filter web test",
+    "e2e": "pnpm --filter web e2e",
+    "db:migrate": "pnpm --filter web db:migrate",
+    "format": "prettier --write apps/web/app apps/web/components apps/web/lib apps/web/tests apps/web/scripts packages/shared/src",
+    "test:escrow": "sh scripts/test-escrow.sh",
+    "test:markets": "LIVE_COINGECKO=1 pnpm --filter web exec node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run tests/markets.test.ts",
+    "test:parser": "LIVE_PARSER=1 pnpm --filter web exec node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run tests/parser.test.ts"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.0"
+  }
+}

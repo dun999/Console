@@ -1,0 +1,181 @@
+# conSOLe
+
+conSOLe is a Solana wallet for friends who split costs, send gifts and plan purchases in Indonesian rupiah. Open Markets to check a price, then sign in to send money, start a Patungan pool or review a trade. The interface supports English and Bahasa Indonesia. Some server messages and transaction details are still in English.
+
+[Run locally](#run-locally) · [Architecture brief](ARCHITECTUREE.md) · [Demo outline](docs/demo.md)
+
+<p align="center">
+  <img src="docs/markets.png" width="24%" alt="conSOLe market price in rupiah">
+  <img src="docs/wallet.png" width="24%" alt="Wallet with live market rows in Balanced mode">
+  <img src="docs/brief.png" width="24%" alt="SOL market brief with the GT Score for wrapped SOL">
+  <img src="docs/pools.png" width="24%" alt="Solana liquidity pools in Balanced mode">
+</p>
+
+These browser captures show live quotes at the time of capture. The app loads current market data separately.
+
+## First visit
+
+<p align="center">
+  <img src="docs/welcome.png" width="28%" alt="Privy sign-in and guest options">
+  <img src="docs/handle.png" width="28%" alt="A guest can try a handle on their device">
+  <img src="docs/mode.png" width="28%" alt="Safe, Balanced and Degen on the mode selector">
+</p>
+
+1. Sign in with Privy or choose **Continue as guest**. The local guest shortcut opens the handle step directly.
+2. Claim a unique @handle. Guests can try a name locally or skip this step. A guest name never reserves a handle.
+3. Tap or drag the mode selector, then select **Open wallet**. The selector supports arrow keys, Home and End. Existing members who already have a handle start at the mode step.
+
+The account stores the selected mode in Postgres. Guest choices stay in the current browser. **Settings → Reset guest setup** clears the preview name and mode. The private API requires a claimed handle and a mode before wallet actions become available.
+
+## Explore markets
+
+Wallet shows up to five Solana markets under the payment shortcuts. **All markets** and **DEX pools** lead to the full lists in Invest. The small label next to each heading shows the current mode. After onboarding, change it under **Settings → Market mode**, alongside currency and language. The mode filters discovery and leaves existing holdings visible.
+
+| Mode | Crypto | Solana DEX pools |
+| --- | --- | --- |
+| Safe | Top 3 eligible coins by market cap, including stablecoins | Both mints in the top 3, at least $1M in liquidity |
+| Balanced (default) | Top 25 eligible coins | Both mints in the top 25, at least $100K in liquidity |
+| Degen | Paginated markets, name or ticker search, and direct Solana mint lookups | Top, new and trending pools, plus pair and address search |
+
+Rankings use CoinGecko’s Solana ecosystem category, keeping SOL and coins with a Solana mint. Safe and Balanced start with SOL pairs and check both mints against the selected ranking. Token details show pools for the selected mint. Wrapped SOL represents SOL in DEX pairs. The filters cannot guarantee safety.
+
+Use **All DEXs** to filter by venue. Sort the current page by volume, liquidity, estimated gross fees or the ratio of estimated fees to liquidity. Each sort omits pools missing the selected metric.
+
+Stocks and ETFs use the Solana-mapped xStocks category and CoinGecko's tokenized ETF category, including SPYX and QQQX when listed. Wrapped duplicates are excluded and Safe omits TQQQX. These are token prices and market caps. Viewing an instrument does not enable a trade. Existing wallet, country, eligibility and signing checks still apply.
+
+**Swap ↗** opens Jupiter with the selected Solana mint for external swaps. Supported signed-in trades use conSOLe’s review flow. **Deposit ↗** opens the pool on a supported DEX. Check both mints, pool address and terms before signing at the venue. Other pools have a copyable address and a GeckoTerminal link.
+
+## Ask conSOLe
+
+<p align="center">
+  <img src="docs/ask.png" width="24%" alt="Ask conSOLe with suggested prompts">
+  <img src="docs/chat.png" width="24%" alt="SOL and USDC replies in one conversation">
+  <img src="docs/dexmenu.png" width="24%" alt="Exchange picker in Invest">
+  <img src="docs/pool.png" width="24%" alt="Orca pool detail with chart and deposit link">
+</p>
+
+Start with **What is the price of SOL?** or tap **Ask conSOLe** on a token. Try **GT score** or **Find pools** to follow up. The conversation stays in memory across tabs until a new chat, page reload, account switch or mode change. Guest questions use CoinGecko lookups for prices, tokens and pools. Signed-in trade instructions require a separate review and wallet signature.
+
+**Full analysis** shows price changes, position in the daily range, volume relative to market cap, available pool data and dated [CoinGecko Insights](https://docs.coingecko.com/reference/insights). Contract-only lookups use USD and can lack global rankings or news.
+
+In a pool conversation, **Pool analysis** compares rolling 24-hour volume to the previous seven complete UTC days when available, explains fees and shows scores for both contracts when reported. Some venues also report recent liquidity additions and withdrawals. Drag across a price chart or use arrow keys to read the price and timestamp. Pool and contract charts also show interval volume when available.
+
+[GT Score](https://support.coingecko.com/articles/4338257779-what-is-the-gt-score-how-is-the-gt-score-calculated) appears where the token contract has a score. Compare within the same chain. The SOL score refers to wrapped SOL. Gross fee estimates multiply the last 24 hours of trading volume by the current reported fee percentage divided by 100. The [pool API](https://docs.coingecko.com/reference/pool-address) can omit fee tiers. Missing values remain unavailable. The estimate covers the entire pool before protocol fees and cannot establish individual LP yield or APY.
+
+## Run locally
+
+Use Node 22.23 or later in the Node 22 series and pnpm 12.16.1. From the workspace root, run the following commands.
+
+```sh
+pnpm install --frozen-lockfile
+test -f apps/web/.env.local || cp .env.example apps/web/.env.local
+chmod 600 apps/web/.env.local
+git config core.hooksPath .githooks
+pnpm dev
+```
+
+[Markets](http://localhost:3000/) uses CoinGecko's rate-limited public API by default. It shows a retry action when prices are unavailable. [Health](http://localhost:3000/api/health) reports the database, RPC and price checks separately from whether credentials exist. A working public page does not establish that the wallet or trades work.
+
+The landing tabs update [the homepage](http://localhost:3000/) in place. [Open the app](http://localhost:3000/app) to use the wallet, Patungan, Invest and Ask. The app keeps the address at `/app` and supports browser Back and Forward between screens.
+
+Public market research is available before sign-in. To skip Privy initialization entirely on localhost or loopback addresses, set `LOCAL_GUEST_ACCESS=1` in `apps/web/.env.local` and restart the server. Private account data and transactions still require authentication. Set the flag to `0` and restart to enable configured sign-in. The app name defaults to conSOLe and can be set with `NEXT_PUBLIC_APP_NAME` before building.
+
+For private screens, supply the relevant settings in `apps/web/.env.local`. Run `pnpm db:migrate` for new and existing Postgres databases and restart the app. Numbered SQL scripts run in order. The second migration adds the nullable `members.market_mode` column so existing members can choose on their next visit. Rebuild after changing any public environment variable.
+
+| Feature | Configuration |
+| --- | --- |
+| Markets | Set `COINGECKO_PLAN=pro` for Analyst or `demo` for Demo, and supply `COINGECKO_API_KEY` server-side. The public option sends no key. Use a Pro key for the full onchain and Insights experience. |
+| Account | Set `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET`, `DATABASE_URL` and `SOLANA_RPC_URL`. Enable email, Google, embedded Solana wallets and external wallets in Privy. Allow the app origin. |
+| Network | Use a Solana mainnet HTTPS RPC. Supply a separate browser-safe, origin-restricted `NEXT_PUBLIC_SOLANA_RPC_URL` with WebSocket support if needed. |
+| Swaps and orders | Supply `JUPITER_API_KEY`. Use a stable, private 32-byte base64 `APP_ENCRYPTION_KEY` for Jupiter refresh sessions. Rotating it requires users to reconnect. |
+| Ask | Set `ANTHROPIC_API_KEY` and an available `ANTHROPIC_MODEL` supporting structured responses and the configured effort. Only the entered instruction is sent to the parser. |
+| Patungan | Set `NEXT_PUBLIC_ARUNIKA_PROGRAM_ID` only after an authorized deployment matching the shared IDL. |
+| Scheduled reconciliation | Set a private `CRON_SECRET`. The Vercel schedule calls `/api/cron/sync-orders` daily at 03:00 UTC. The Orders page refreshes every 30 seconds while open. |
+
+Keep all secrets out of public variables, URLs, screenshots and Git. The pre-commit hook runs the environment guard and Gitleaks locally or via Docker. The workflow in `.github/workflows/checks.yml` also checks Git history. A deployment should use `apps/web` as the project root with access to workspace files and secrets supplied by the hosting platform.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  UI[Next.js interface] -->|access token| API[Next.js routes]
+  UI <-->|login and signing| Wallet[Privy or connected wallet]
+  API <-->|prices and metadata| CG[CoinGecko]
+  API <-->|members and activity| DB[(Postgres)]
+  API -->|instruction text| AI[Claude]
+  API <-->|swap and order requests| JUP[Jupiter]
+  API <-->|balances and signed transactions| RPC[Solana mainnet]
+  RPC --- Pool[Patungan program]
+```
+
+- `apps/web/app` holds routes, the public page and the responsive stylesheet. `components` holds the wallet screens and the shared review step.
+- `apps/web/lib/server` holds provider clients, transaction preparation, validation and persistence. `apps/web/migrations` defines the Postgres schema used by Drizzle.
+- `packages/shared` holds shared types, Zod schemas, amount conversions and the Anchor IDL. `programs/arunika` holds the Rust escrow program.
+
+## How CoinGecko API is used
+
+| API v3 endpoint | Product use |
+| --- | --- |
+| `simple/price` | IDR, USD, selected currencies, changes over 24 hours, source timestamps, transfer estimates, pool goals and quote checks |
+| `simple/supported_vs_currencies` | Currency choices supported by both CoinGecko and the formatter |
+| `coins/markets` | Ranked markets, tokenized equities and ETFs, 7-day sparklines, volume, supply, price ranges and performance |
+| `search` and `insights` | Degen ticker search and market news by coin ID |
+| `onchain/networks/solana/tokens/{address}`, `/info` and `/pools` | Contract quotes, holder and security signals, GT Score and token pools |
+| `onchain/networks/solana/pools`, `new_pools`, `trending_pools`, `onchain/search/pools` | Live DEX discovery and pool search on Solana |
+| `onchain/networks/solana/pools/{address}` and `pools/multi/{addresses}` | Reserves, liquidity, trade counts, fees, volume and pool age |
+| [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) and [token OHLCV](https://docs.coingecko.com/reference/token-ohlcv-token-address) | 1, 7 and 30 day close prices and volume, with a full-week check for comparisons |
+| [Pool liquidity events](https://docs.coingecko.com/reference/pool-liquidity-events-contract-address) | Up to 20 recent changes for Solana PumpSwap and Meteora DAMM v2 pools when reported |
+| `coins/list?include_platform=true` and `coins/{id}` | Wallet mint lookup and asset contract resolution |
+| `coins/{id}/market_chart` | 1, 7, 30 and 365 day charts |
+| `onchain/simple/networks/solana/token_price/{addresses}` and `exchange_rates` | Pricing by mint and conversion for assets missing a CoinGecko ID. Requires a Demo or Pro key. |
+
+The server uses the [CoinGecko REST API](https://docs.coingecko.com/reference/introduction). It coalesces overlapping requests, caches by plan and query and observes rate limits. `PRICE_TTL_SECONDS` controls quote caching. The public selector refreshes every minute. If only part of a portfolio can be priced, the total is labeled accordingly. Trading checks reject unavailable or stale references. Prices link to [Data provided by CoinGecko](https://www.coingecko.com).
+
+## How Solana is used
+
+| Flow | What happens |
+| --- | --- |
+| Wallet | The server checks the Privy access token and obtains a linked Solana address. The account can claim a unique handle. Holdings include native SOL and both token programs. |
+| Send and receive | The recipient can be a handle, saved contact, .sol domain or address. The sender reviews the destination and signs. Receive shows the address and a QR code. |
+| Direct gifts | The wallet sends an existing balance or offers a separate purchase first. The subsequent gift requires another review and signature. |
+| Patungan | The creator fixes a USDC goal, recipient and deadline. The program controls a separate vault per pool. The creator can release after the goal is met. Contributors can reclaim their own deposits after cancellation or an unsuccessful deadline. |
+| Invest | Jupiter Swap V2 handles purchases and sales against USDC. The server checks quoted input, output and implied price against CoinGecko. |
+| Ask | A constrained intent becomes a proposed order. A purchase followed by a conditional exit needs two signatures. The exit is based on the actual purchase fill. Jupiter holds the deposit in a custodial vault while the order is funded. [Order history](https://developers.jup.ag/docs/trigger/order-history) supplies states and fill events. |
+
+conSOLe requests wallet signatures for each transaction. The server simulates before review and checks the message digest and wallet signature before submission. A prepared request expires after 75 seconds. If confirmation times out, inspect the wallet and [Solana Explorer](https://explorer.solana.com/) before attempting another payment. The app does not automatically replay ambiguous submissions.
+
+The escrow program address in this source tree is `EqdNkDenDoG3RKofP5o5rDA1yVY6LrRt5Fn7R8JqcQ4N`. It has only been tested on an isolated validator. The IDL is included as source for reproducible client builds. The private deployment key is excluded from the repository. A fresh checkout can run the validator tests without that key. Deployment under a different ID requires updating the Rust declaration, Anchor configuration, IDL, generated types and environment together.
+
+## Checks
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm --filter web exec playwright install chromium
+pnpm e2e
+```
+
+- For the database integration tests, set `TEST_DATABASE_URL` to a dedicated database whose name ends in `_test`. Run `DATABASE_URL="$TEST_DATABASE_URL" pnpm db:migrate` followed by `pnpm test`.
+- `pnpm test:escrow` runs Anchor's SBF build, compares the generated IDL and types, and starts a disposable validator for release, cancellation, expiry and rejection cases. Requires Rust, Anchor 1.2.0 and the Solana CLI including the test validator. No mainnet spend is involved.
+- `pnpm test:markets` checks the configured provider using real requests, including xStocks. The mint fallback test runs only on keyed plans. Public mode spaces requests out over about two minutes. A keyed plan is recommended.
+- `pnpm test:parser` is an opt-in evaluation of 30 English and Indonesian instructions. It consumes Anthropic API credits and makes no transactions. Ordinary tests skip live API evaluations.
+- `PLAYWRIGHT_CHANNEL=chrome pnpm e2e` uses an installed Chrome. Public tests cover English and Indonesian navigation, asset selection, attribution, price errors, unauthorized requests and widths from 320 to 1920 pixels. Set `LOCAL_GUEST_ACCESS=1` in the command environment for the full guest path, including drag and keyboard selection, mode persistence, navigation motion, DEX charts and market briefs. These checks use live CoinGecko data.
+
+## Design
+
+The landing page and the app fill a phone screen. Desktop centers the same 430 px column on black. Matte black controls pair with lavender for Wallet, green for Patungan, gold for Invest and orange for Ask. The navigation and chat composer reserve space above the device safe area. Exchange, sorting and preference menus open as themed sheets with keyboard support.
+
+Barlow Condensed gives headings a distinct shape, while Plus Jakarta Sans keeps price rows and conversation text compact. Whitespace and type separate sections. The sunrise, wallet, coin edges and glyphs are handwritten SVG in [Pocket.tsx](apps/web/components/Pocket.tsx). Token logos use CoinGecko and GeckoTerminal URLs with a dark rim and a glyph or ticker fallback. The app uses local fonts and respects reduced motion.
+
+Design references included Figma's writing on [web typography and color](https://www.figma.com/blog/updating-our-web-system-for-a-new-era/), [UI3 navigation and labeling](https://www.figma.com/blog/our-approach-to-designing-ui3/) and [shared accessible components](https://www.figma.com/blog/figma-pattern-library/).
+
+## Release limits
+
+- This is a local implementation. Production sign-in, funded transactions, live model evaluation, private-page performance, deployment and a published demo remain unverified. There has been no independent security audit. Resolve outstanding dependency advisories before handling real funds.
+- No rupiah deposit or withdrawal service is included. Funding uses Solana transfers. Users pay their own SOL fees and any token account rent. The wallet links to SOL purchases when low.
+- The app requires a supported region and eligibility confirmation for tokenized stocks. It blocks missing region data, the US, Canada, Australia, the UK and other restricted countries. `LOCAL_TEST_COUNTRY` is for development only. Review the [issuer restrictions](https://xstocks.com/partner) before launch. The geographic check alone does not establish eligibility.
+- Default order limits are USD 100 per order and USD 300 per rolling 24 hours. Trigger orders require USD 10, or USD 11 for the purchase plus exit flow. The app checks the latest 100 Jupiter order records on refresh. Exits can fail or require another review even after a purchase succeeds.
+- Direct gifts require an existing recipient wallet. Claim links, Blinks, X handle resolution and alerts remain outside this implementation.
+- Mainnet deployment and each funded test require explicit owner approval. No public license has been selected.

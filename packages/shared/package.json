@@ -1,0 +1,10 @@
+{
+  "name": "@arunika/shared",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "zod": "^4.1.0",
+    "decimal.js": "^10.6.0"
+  }
+}

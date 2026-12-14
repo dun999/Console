@@ -1,0 +1,69 @@
+import { resolve, getPrimaryDomain } from "@bonfida/spl-name-service";
+import { PublicKey } from "@solana/web3.js";
+import { z } from "zod";
+import { one, rows, sql } from "./db";
+import { Problem } from "./errors";
+import { rpc } from "./chain";
+import type { Member } from "./auth";
+function isWallet(address: string) {
+  try {
+    return PublicKey.isOnCurve(new PublicKey(address));
+  } catch {
+    return false;
+  }
+}
+export async function recipient(m: Member, query: string) {
+  const name = z.string().trim().min(1).max(100).parse(query);
+  const addressPattern = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+  let address: string | undefined;
+  if (addressPattern.test(name)) address = name;
+  else if (name.endsWith(".sol")) {
+    address = await resolve(rpc(), name.replace(/^@/, ""))
+      .then((p) => p.toBase58())
+      .catch(() => undefined);
+  } else {
+    if (!name.startsWith("@")) {
+      const hits = await rows<{ address: string }>(
+        sql`select address from contacts where owner=${m.id} and lower(label)=lower(${name})`,
+      );
+      if (hits.length > 1) throw new Problem("Choose a contact by address.");
+      address = hits[0]?.address;
+    }
+    address ??= (
+      await one<{ address: string }>(
+        sql`select address from members where handle=${name.replace(/^@/, "").toLowerCase()}`,
+      )
+    )?.address;
+  }
+  if (!address || !addressPattern.test(address) || !isWallet(address))
+    throw new Problem("No matching wallet found.");
+  if (address === m.address) throw new Problem("Choose a different wallet.");
+  const used = await one(
+    sql`select 1 from activity where owner=${m.id} and counterparty=${address} and kind in ('send','gift')`,
+  );
+  return { address, source: name, isFirstTime: !used };
+}
+export async function contacts(m: Member, method: string, body: unknown) {
+  if (method === "GET")
+    return rows(
+      sql`select label,address,source,sns from contacts where owner=${m.id} order by lower(label)`,
+    );
+  if (method === "DELETE") {
+    const { address } = z.object({ address: z.string() }).parse(body);
+    await rows(
+      sql`delete from contacts where owner=${m.id} and address=${address}`,
+    );
+  } else {
+    const { label, query } = z
+      .object({ label: z.string().trim().min(1).max(40), query: z.string() })
+      .parse(body);
+    const { address } = await recipient(m, query);
+    const sns = await getPrimaryDomain(rpc(), new PublicKey(address))
+      .then((r) => (r.stale ? null : r.reverse))
+      .catch(() => null);
+    await rows(
+      sql`insert into contacts values(${m.id},${address},${label},${query},${sns}) on conflict(owner,address) do update set label=excluded.label,sns=excluded.sns`,
+    );
+  }
+  return { ok: true };
+}

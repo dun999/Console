@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  sharp: true
+  esbuild: true
+  bufferutil: false
+  utf-8-validate: false
+  bigint-buffer: false
+  unrs-resolver: true
+  keccak: false
+  secp256k1: false
+  '@reown/appkit': false
+overrides:
+  'toml@3.0.0': 5.0.1
+  'viem>ws': 8.23.2
+  'uuid@8.3.2': 11.1.1
