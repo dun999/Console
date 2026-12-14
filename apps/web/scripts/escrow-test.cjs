@@ -16,6 +16,7 @@ const {
   getOrCreateAssociatedTokenAccount,
   mintTo,
   getAccount,
+  createAccount,
 } = require("@solana/spl-token");
 const idl = require("../../../packages/shared/idl/arunika.json");
 const dir = mkdtempSync(tmpdir() + "/arunika-");
@@ -96,8 +97,9 @@ async function test() {
     await mintTo(conn, payer, mint, account.address, payer, 10000000);
     ata.push(account.address);
   }
-  for (const mode of ["release", "cancel", "expire"]) {
-    const id = new BN(["release", "cancel", "expire"].indexOf(mode) + 1);
+  const modes = ["release", "cancel", "expire", "late"];
+  for (const mode of modes) {
+    const id = new BN(modes.indexOf(mode) + 1);
     const creator = payer.publicKey;
     const pool = pda(
       "pool",
@@ -108,7 +110,8 @@ async function test() {
     const base = { pool, vault, mint, tokenProgram: TOKEN_PROGRAM_ID };
     const systemProgram = SystemProgram.programId;
     const deadline = new BN(
-      Math.floor(Date.now() / 1000) + (mode === "expire" ? 5 : 300),
+      Math.floor(Date.now() / 1000) +
+        (mode === "expire" ? 5 : mode === "late" ? 12 : 300),
     );
     const create = () =>
       p.methods
@@ -132,10 +135,11 @@ async function test() {
             .accountsStrict({ ...common, source: ata[i], systemProgram });
       return builder.signers(i ? [wallet] : []).rpc();
     }
-    const release = (i = 0) =>
+    const release = (i = 0, caller = payer, destination = ata[i]) =>
       p.methods
         .release()
-        .accountsStrict({ ...base, creator, destination: ata[i] })
+        .accountsStrict({ ...base, caller: caller.publicKey, destination })
+        .signers(caller === payer ? [] : [caller])
         .rpc();
     await action(0);
     await assert.rejects(release());
@@ -152,6 +156,24 @@ async function test() {
       await assert.rejects(release(1));
       await release();
       assert.equal((await getAccount(conn, ata[0])).amount, 11000000n);
+    } else if (mode === "late") {
+      // A funded pool: only the creator may release before the deadline.
+      await action(1);
+      await assert.rejects(release(0, second));
+      await sleep(Math.max(0, deadline.toNumber() * 1000 - Date.now()) + 2500);
+      await assert.rejects(action(0, true));
+      // After it, anyone may, but only into the recipient's associated account.
+      const other = await createAccount(
+        conn,
+        payer,
+        mint,
+        creator,
+        Keypair.generate(),
+      );
+      await assert.rejects(release(0, second, other));
+      await assert.rejects(release(1, second));
+      await release(0, second);
+      assert.equal((await getAccount(conn, ata[0])).amount, 12000000n);
     } else {
       if (mode === "cancel")
         await p.methods.cancel().accountsStrict({ pool, creator }).rpc();

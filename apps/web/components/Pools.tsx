@@ -125,7 +125,7 @@ function Detail({ id }: { id: string }) {
           </button>
         </>
       )}
-      {mine && open && reached && (
+      {open && reached && (mine || expired) && (
         <button
           className="button"
           disabled={tx.busy}

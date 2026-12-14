@@ -54,7 +54,10 @@ export async function detail(address: string): Promise<Pool> {
   const pool = key(address);
   const client = program();
   const [listing, p, contributors, price] = await Promise.all([
-    one<Listing>(sql`select * from pools where address=${address}`),
+    // Only what the invite link shows. Invitee wallets stay private to the creator.
+    one<Pick<Listing, "address" | "title">>(
+      sql`select address,title from pools where address=${address}`,
+    ),
     client.account.pool.fetch(pool),
     rows<{ address: string; handle: string }>(
       sql`select c.address,m.handle from contributors c left join members m on c.address=m.address where pool=${address}`,
@@ -234,7 +237,7 @@ export async function poolAction(
       action === "release"
         ? await client.methods
             .release()
-            .accountsStrict({ ...base, creator: user, destination })
+            .accountsStrict({ ...base, caller: user, destination })
             .instruction()
         : await client.methods
             .refund()

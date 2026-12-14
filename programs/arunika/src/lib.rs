@@ -1,8 +1,9 @@
 use anchor_lang::prelude::*;
+use anchor_spl::associated_token::get_associated_token_address;
 use anchor_spl::token::{self, CloseAccount, Mint, Token, TokenAccount, TransferChecked};
 
 declare_id!("EqdNkDenDoG3RKofP5o5rDA1yVY6LrRt5Fn7R8JqcQ4N");
-const USDC: Pubkey = pubkey!("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+#[cfg(not(feature = "devnet"))] const USDC: Pubkey = pubkey!("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 
 #[program]
 pub mod arunika {
@@ -62,8 +63,13 @@ pub mod arunika {
     }
     pub fn release(ctx: Context<Release>) -> Result<()> {
         let p = &mut ctx.accounts.pool;
+        // The creator can release once the goal is met. After the deadline anyone can, so a
+        // funded pool never waits on the creator's keys. The payout only goes to the recipient.
         require!(
-            p.state == State::Open && p.raised >= p.goal,
+            p.state == State::Open
+                && p.raised >= p.goal
+                && (ctx.accounts.caller.key() == p.creator
+                    || Clock::get()?.unix_timestamp >= p.deadline),
             Fault::NotReady
         );
         p.state = State::Released;
@@ -205,14 +211,15 @@ pub struct Manage<'info> {
 }
 #[derive(Accounts)]
 pub struct Release<'info> {
-    pub creator: Signer<'info>,
-    #[account(mut,has_one=creator)]
+    pub caller: Signer<'info>,
+    #[account(mut)]
     pub pool: Account<'info, Pool>,
     #[account(address=USDC)]
     pub mint: Account<'info, Mint>,
     #[account(mut,seeds=[b"vault",pool.key().as_ref()],bump)]
     pub vault: Account<'info, TokenAccount>,
-    #[account(mut,token::mint=mint,constraint=destination.owner==pool.recipient)]
+    // Anyone may call release, so pay only the recipient's associated USDC account.
+    #[account(mut,address=get_associated_token_address(&pool.recipient,&mint.key()))]
     pub destination: Account<'info, TokenAccount>,
     pub token_program: Program<'info, Token>,
 }
@@ -250,3 +257,6 @@ pub enum Fault {
     #[msg("Release or refund conditions are not met")]
     NotReady,
 }
+// Devnet test USDC (6 decimals, deployer is mint authority). Kept last so the mainnet build keeps its line numbers.
+#[cfg(feature = "devnet")]
+const USDC: Pubkey = pubkey!("94MWb4o9mw3G3EQAas6kCjyhJuhwYjK9H4cecWKgdsej");

@@ -95,15 +95,16 @@ export async function planWallet(
     const open = p.state === "open",
       reached = new Decimal(p.raised).gte(p.goal),
       expired = p.deadline * 1000 <= Date.now();
+    // After the deadline anyone can release a funded pool to its recipient.
     const eligible =
       action.kind === "contribute"
         ? open && !expired && !reached
         : action.kind === "refund"
           ? (p.state === "cancelled" || (open && expired && !reached)) &&
             p.members.some((a) => a.address === m.address && !a.refunded)
-          : open &&
-            p.creator === m.address &&
-            (action.kind === "release" ? reached : !reached);
+          : action.kind === "release"
+            ? open && reached && (p.creator === m.address || expired)
+            : open && p.creator === m.address && !reached;
     if (!eligible)
       throw new Problem(
         id

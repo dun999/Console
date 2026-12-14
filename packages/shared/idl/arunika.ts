@@ -394,11 +394,8 @@ export type Arunika = {
       ],
       "accounts": [
         {
-          "name": "creator",
-          "signer": true,
-          "relations": [
-            "pool"
-          ]
+          "name": "caller",
+          "signer": true
         },
         {
           "name": "pool",

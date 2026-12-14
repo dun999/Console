@@ -169,7 +169,7 @@ The server uses the [CoinGecko REST API](https://docs.coingecko.com/reference/in
 | Wallet | The server checks the Privy access token and obtains a linked Solana address. The account can claim a unique handle. Holdings include native SOL and both token programs. |
 | Send and receive | The recipient can be a handle, saved contact, .sol domain or address. The sender reviews the destination and signs. Receive shows the address and a QR code. |
 | Direct gifts | The wallet sends an existing balance or offers a separate purchase first. The subsequent gift requires another review and signature. |
-| Patungan | The creator fixes a USDC goal, recipient and deadline. The program controls a separate vault per pool. The creator can release after the goal is met. Contributors can reclaim their own deposits after cancellation or an unsuccessful deadline. |
+| Patungan | The creator fixes a USDC goal, recipient and deadline. The program controls a separate vault per pool. The creator can release once the goal is met. After the deadline anyone can release a funded pool, so it never depends on the creator's keys, and the payout still only goes to the recipient's USDC account. Contributors can reclaim their own deposits after cancellation or an unsuccessful deadline. |
 | Invest | Jupiter Swap V2 handles purchases and sales against USDC. The server checks quoted input, output and implied price against CoinGecko. |
 | Ask | A constrained intent becomes a proposed order. A purchase followed by a conditional exit needs two signatures. The exit is based on the actual purchase fill. Jupiter holds the deposit in a custodial vault while the order is funded. [Order history](https://developers.jup.ag/docs/trigger/order-history) supplies states and fill events. |
 
@@ -189,7 +189,7 @@ pnpm e2e
 ```
 
 - For the database integration tests, set `TEST_DATABASE_URL` to a dedicated database whose name ends in `_test`. Run `DATABASE_URL="$TEST_DATABASE_URL" pnpm db:migrate` followed by `pnpm test`.
-- `pnpm test:escrow` runs Anchor's SBF build, compares the generated IDL and types, and starts a disposable validator for release, cancellation, expiry and rejection cases. Requires Rust, Anchor 1.2.0 and the Solana CLI including the test validator. No mainnet spend is involved.
+- `pnpm test:escrow` runs Anchor's SBF build, compares the generated IDL and types, and starts a disposable validator for release, late release by a non-creator, cancellation, expiry and rejection cases. Requires Rust, Anchor 1.2.0 and the Solana CLI including the test validator. No mainnet spend is involved.
 - `pnpm test:markets` checks the configured provider using real requests, including xStocks. The mint fallback test runs only on keyed plans. Public mode spaces requests out over about two minutes. A keyed plan is recommended.
 - `pnpm test:parser` is an opt-in evaluation of 30 English and Indonesian instructions. It consumes Anthropic API credits and makes no transactions. Ordinary tests skip live API evaluations.
 - `PLAYWRIGHT_CHANNEL=chrome pnpm e2e` uses an installed Chrome. Public tests cover English and Indonesian navigation, asset selection, attribution, price errors, unauthorized requests and widths from 320 to 1920 pixels. Set `LOCAL_GUEST_ACCESS=1` in the command environment for the full guest path, including drag and keyboard selection, mode persistence, navigation motion, DEX charts and market briefs. These checks use live CoinGecko data.
