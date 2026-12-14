@@ -1,11 +1,12 @@
 import { rateLimited } from "@/lib/server/public-limit";
 import { z } from "zod";
-import { modes, poolOrders, tabs } from "@/lib/explore";
+import { modes, poolOrders, tabs, views } from "@/lib/explore";
 import { chart } from "@/lib/server/assets";
 import {
   coinId,
   insights,
   marketPage,
+  moversPage,
   parseContract,
   tokenDetail,
 } from "@/lib/server/catalog";
@@ -45,6 +46,7 @@ const input = z
       .default("idr"),
     network: z.literal("solana").optional(),
     order: z.enum(poolOrders).default("top"),
+    view: z.enum(views).default("top"),
     days: z.enum(["1", "7", "30", "365"]).default("7"),
     id: z.string().max(150).optional(),
   })
@@ -59,6 +61,8 @@ async function read(params: z.output<typeof input>) {
       mode === "degen" && tab === "crypto" ? parseContract(q) : null;
     if (contract)
       return { items: [await contractDetail(contract)], more: false };
+    if (tab === "crypto" && !q && params.view !== "top")
+      return moversPage(mode, currency, params.view);
     return marketPage(mode, tab, currency, page, q);
   }
   const contract = id ? parseContract(id) : null;

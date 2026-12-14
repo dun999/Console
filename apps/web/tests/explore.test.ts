@@ -22,7 +22,9 @@ it("selects the first eligible Solana ranks and reserves unranked tokens for Deg
     14,
     ...Array.from({ length: 25 }, (_, n) => n + 30),
   ].map((rank) => ({ rank }));
-  expect(ranked(coins, "safe").map((c) => c.rank)).toEqual([3, 4, 7]);
+  expect(ranked(coins, "safe").map((c) => c.rank)).toEqual([
+    3, 4, 7, 14, 30, 31, 32, 33, 34, 35,
+  ]);
   expect(ranked(coins, "balanced")).toHaveLength(25);
   expect(ranked(coins, "degen")).toEqual(coins);
   expect(

@@ -159,3 +159,8 @@
     font-size: 11px;
   }
 }
+
+.diary-today,
+.diary-then {
+  font-style: italic;
+}

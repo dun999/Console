@@ -4,12 +4,16 @@ import useSWR from "swr";
 import { ChartPie, ChevronRight, Coins, Layers } from "lucide-react";
 import { money, type Portfolio } from "@arunika/shared";
 import type { Positions } from "@/lib/server/positions";
+import type { Performance } from "@/lib/explore";
 import { Attribution, useText } from "./Common";
 import { Status, useSession } from "./Session";
 import { Go } from "./Navigation";
 import { Badge } from "./Badge";
 
-function usePortfolio<T>(owner: string, section: "portfolio" | "positions") {
+function usePortfolio<T>(
+  owner: string,
+  section: "portfolio" | "positions" | "performance",
+) {
   const {
     guest,
     api,
@@ -38,6 +42,33 @@ function usePortfolio<T>(owner: string, section: "portfolio" | "positions") {
 }
 
 type WalletTab = "tokens" | "pools";
+
+// Holdings today against the same amounts 7 and 30 days ago. Not a profit and
+// loss: buys, sells and transfers in between are not counted.
+function Change({ owner }: { owner: string }) {
+  const t = useText();
+  const { data } = usePortfolio<Performance>(owner, "performance");
+  if (!data?.windows.length) return null;
+  return (
+    <p
+      className="performance"
+      title={t(
+        "Your current holdings, valued with CoinGecko prices from 7 and 30 days ago. Trades and transfers since then are not counted.",
+        "Aset kamu saat ini, dinilai dengan harga CoinGecko 7 dan 30 hari lalu. Transaksi dan transfer sejak itu tidak dihitung.",
+      )}
+    >
+      {data.windows.map((w) => (
+        <span key={w.days} data-trend={w.change >= 0 ? "up" : "down"}>
+          {w.days}
+          {t("d", "h")} {w.change >= 0 ? "+" : "−"}
+          {money(Math.abs(w.now - w.then), data.currency)} (
+          {Math.abs(w.change).toFixed(1)}%)
+        </span>
+      ))}
+      <small>{t("if held", "jika ditahan")}</small>
+    </p>
+  );
+}
 
 function EmptyPortfolio({
   tab,
@@ -250,6 +281,9 @@ export function PortfolioSections({
               <h1 style={{ "--characters": balance.length } as CSSProperties}>
                 {balance}
               </h1>
+              {p.total !== null && p.holdings.length > 0 && (
+                <Change owner={owner} />
+              )}
               {p.total !== null && p.holdings.length > 0 && (
                 <Attribution at={p.at} />
               )}

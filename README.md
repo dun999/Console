@@ -42,6 +42,12 @@ The account stores the selected mode in Postgres. Guest choices stay in the curr
 
 Run `pnpm db:migrate` before serving the new version. Migration 004 adds a field for fiat estimates and an index for monthly queries. The diary uses quote-time values when available and labels conversions using current rates. It can read older transfer, gift, contribution and refund receipts with a recognizable IDR or USD estimate. Earlier pool releases lack a reliable recipient record in the activity feed and are excluded.
 
+**Notifications → Market alerts** checks the five largest non-cash tokens in the wallet every two minutes. It shows trades in the last 24 hours of at least $10K or 0.5% of the deepest pool's liquidity, a top 10 that holds half the supply or more, and mint or freeze authority the issuer kept. Pools are measured by their SOL, USDC or USDT side, so a spam token with inflated liquidity cannot stand in for SOL's market.
+
+The wallet balance shows what the current holdings were worth 7 and 30 days ago at CoinGecko's daily prices. It ignores trades and transfers in between, so it is not profit or loss. In the diary, SOL, BTC and JUP payments show what the same amount is worth today. Older payments without a recorded rate use CoinGecko's price on that day and say so.
+
+On the swap review screen, a paid CoinGecko plan adds the token's live price from the [CoinGecko WebSocket stream](https://docs.coingecko.com/websocket) and warns when it has moved 2% or more since the quote. The server holds one stream connection and relays prices to browsers, so the key stays server-side.
+
 **Settings → Call protection** lets you lock the wallet for 20 seconds. The [Android and iOS hosts](docs/mobile.md) also trigger the warning when they detect a call and keep it open until both the call and the countdown have ended. Browser detection depends on audio interruption events and can miss calls.
 
 ## Explore markets
@@ -50,11 +56,13 @@ Open **Invest** to browse tokens or **Invest → Pools** to compare DEX pools. T
 
 | Mode | Crypto | Solana DEX pools |
 | --- | --- | --- |
-| Safe | Top 3 eligible coins by market cap, including stablecoins | Both mints in the top 3, at least $1M in liquidity |
-| Balanced (default) | Top 25 eligible coins | Both mints in the top 25, at least $100K in liquidity |
-| Degen | Paginated markets, name or ticker search, and direct Solana mint lookups | Top, new and trending pools, plus pair and address search |
+| Safe | Top 10 eligible coins by market cap. Meme coins, stablecoins other than USDC and USDT, and tokenized funds are left out | Both mints in the top 10, at least $1M in liquidity |
+| Balanced (default) | Top 25 eligible coins, without meme coins | Both mints in the top 25, at least $100K in liquidity |
+| Degen | Paginated markets, name or ticker search, and direct Solana mint lookups | Top, new, trending and screened pools, plus pair and address search |
 
-Rankings use CoinGecko’s Solana ecosystem category, keeping SOL and coins with a Solana mint. Safe and Balanced start with SOL pairs and check both mints against the selected ranking. Token details show pools for the selected mint. Wrapped SOL represents SOL in DEX pairs. The filters cannot guarantee safety.
+Rankings use CoinGecko’s Solana ecosystem category, keeping SOL and coins with a Solana mint. Meme coins come from CoinGecko's `meme-token` and `solana-meme-coins` categories. Safe also drops the `stablecoins` and `tokenized-products` categories except USDC and USDT. The category lists refresh every six hours. Safe and Balanced start with SOL pairs and check both mints against the selected ranking. Token details show pools for the selected mint. Wrapped SOL represents SOL in DEX pairs. The filters cannot guarantee safety.
+
+On **Crypto**, **Show** switches between market cap, **Trending**, **Top gainers** and **Top losers**. Safe and Balanced sort their own list by 24-hour change and mark the coins that appear in CoinGecko's trending searches. Degen uses CoinGecko's trending search and top gainers and losers across the top 1,000 coins, keeping those with a Solana mint. **Pools → Screened** in Degen uses CoinGecko's Megafilter for trending Solana pools with a GT Score of 75 or more, a CoinGecko listing, at least $50K in liquidity and $25K in 24-hour volume. Token security also shows the share of supply in the ten largest wallets.
 
 Use **All DEXs** to filter by venue. Sort the current page by volume, liquidity, estimated gross fees or the ratio of estimated fees to liquidity. Each sort omits pools missing the selected metric.
 
@@ -71,7 +79,7 @@ Stocks and ETFs use the Solana-mapped xStocks category and CoinGecko's tokenized
   <img src="docs/pool.png" width="24%" alt="Orca pool detail with chart and deposit link">
 </p>
 
-Ask is an AI agent. It reads the whole conversation, calls server tools for market data, pools, your wallet and drafts, and writes every reply itself. Start with **What is the price of SOL?** or tap **Ask conSOLe** on a token or pool, then follow up in your own words. Token and pool cards under a reply link to the full analysis. The conversation stays in memory across tabs until a new chat, page reload or account switch. Guests can ask about markets and preview drafts. Every transaction needs a separate review and wallet signature.
+Ask is an AI agent. It reads the whole conversation, calls server tools for market data, pools, your wallet and drafts, and writes every reply itself. **Are whales dumping SOL?** checks large trades on the token's deepest SOL, USDC or USDT pool. **What's trending?** stays inside the market mode. For questions the other tools cannot answer, such as Bitcoin dominance or a coin on another chain, Ask writes a short read-only script that runs in [CoinGecko's MCP server](https://docs.coingecko.com/docs/mcp-server). Those answers carry a **Data by CoinGecko MCP** mark. In Safe and Balanced, Ask never suggests meme coins: the server removes them from MCP results and market lists, and labels one the user names. Start with **What is the price of SOL?** or tap **Ask conSOLe** on a token or pool, then follow up in your own words. Token and pool cards under a reply link to the full analysis. The conversation stays in memory across tabs until a new chat, page reload or account switch. Guests can ask about markets and preview drafts. Every transaction needs a separate review and wallet signature.
 
 ### Wallet requests
 
@@ -172,6 +180,14 @@ flowchart LR
 | `coins/list?include_platform=true` and `coins/{id}` | Wallet mint lookup and asset contract resolution |
 | `coins/{id}/market_chart` | 1, 7, 30 and 365 day charts |
 | `onchain/simple/networks/solana/token_price/{addresses}` and `exchange_rates` | Pricing by mint and conversion for assets missing a CoinGecko ID. Requires a Demo or Pro key. |
+| `coins/markets?category=` for `meme-token`, `solana-meme-coins`, `stablecoins` and `tokenized-products` | Mode filters for Safe and Balanced and for Ask |
+| `search/trending` and `coins/top_gainers_losers` | Trending, top gainers and top losers. Top movers and up to 30 trending coins need Analyst |
+| `onchain/pools/megafilter` | Screened Degen pools. Analyst |
+| `onchain/networks/solana/tokens/{address}/top_holders` | Top 10 share in token security and alerts. Analyst, beta |
+| `onchain/networks/solana/pools/{address}/trades` | Whale trades in Ask and market alerts |
+| `coins/{id}/market_chart/range` and `coins/{id}/history` | Holdings 7 and 30 days ago, and diary payments without a recorded rate |
+| [WebSocket](https://docs.coingecko.com/websocket) `CGSimplePrice` | Live price on the swap review screen. Paid plans |
+| [MCP server](https://docs.coingecko.com/docs/mcp-server) `execute` and `search_docs` | Ask's open market questions, marked **Data by CoinGecko MCP**. Uses the keyless server; `COINGECKO_MCP_URL` overrides it |
 
 The server uses the [CoinGecko REST API](https://docs.coingecko.com/reference/introduction). It coalesces overlapping requests, caches by plan and query and observes rate limits. `PRICE_TTL_SECONDS` controls quote caching. The public selector refreshes every minute. If only part of a portfolio can be priced, the total is labeled accordingly. Trading checks reject unavailable or stale references. Prices link to [Data provided by CoinGecko](https://www.coingecko.com).
 

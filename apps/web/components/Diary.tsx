@@ -296,6 +296,29 @@ function Summary({
                 <span>
                   {date.format(new Date(item.created))}
                   <small>{item.description}</small>
+                  {item.historical && (
+                    <small className="diary-then">
+                      {t(
+                        "Valued at CoinGecko's price on that day",
+                        "Dinilai dengan harga CoinGecko pada hari itu",
+                      )}
+                    </small>
+                  )}
+                  {item.today && Number(item.amount) > 0 && (
+                    <small className="diary-today">
+                      {t("Worth ", "Senilai ")}
+                      {format(Number(item.today))}
+                      {t(" today", " hari ini")} (
+                      {(Number(item.today) / Number(item.amount) - 1 >= 0
+                        ? "+"
+                        : "") +
+                        (
+                          (Number(item.today) / Number(item.amount) - 1) *
+                          100
+                        ).toFixed(1)}
+                      %)
+                    </small>
+                  )}
                 </span>
                 {item.signature ? (
                   <a

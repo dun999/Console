@@ -249,3 +249,44 @@
     transition: none;
   }
 }
+
+/* Whale trades and rug signals on held tokens. */
+.market-alerts {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 24px;
+}
+.market-alerts h2 {
+  margin-bottom: 2px;
+}
+.market-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--wash);
+}
+.market-alert[data-tone="warn"] {
+  background: color-mix(in srgb, #e5484d 9%, var(--wash));
+}
+.market-alert > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.market-alert[data-tone="warn"] > svg {
+  color: #c4363b;
+}
+.market-alert > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.market-alert b {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.market-alert small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

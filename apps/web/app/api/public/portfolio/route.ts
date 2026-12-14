@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { currencySchema } from "@arunika/shared";
-import { portfolio } from "@/lib/server/assets";
+import { performance, portfolio } from "@/lib/server/assets";
 import { solanaAddress } from "@/lib/server/catalog";
 import { readConnection } from "@/lib/server/chain";
 import { positions } from "@/lib/server/positions";
@@ -10,7 +10,7 @@ const query = z
   .object({
     address: solanaAddress,
     currency: currencySchema,
-    section: z.enum(["portfolio", "positions"]),
+    section: z.enum(["portfolio", "positions", "performance"]),
   })
   .strict();
 
@@ -29,7 +29,9 @@ export async function POST(request: Request) {
     const data =
       section === "positions"
         ? await positions(address, false)
-        : await portfolio({ address, currency }, readConnection());
+        : section === "performance"
+          ? await performance({ address, currency }, readConnection())
+          : await portfolio({ address, currency }, readConnection());
     return Response.json(data, {
       headers: { "Cache-Control": "private, no-store" },
     });

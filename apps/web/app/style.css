@@ -2055,3 +2055,19 @@ meter::-webkit-meter-optimum-value {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+
+/* Holdings performance under the wallet balance. */
+.performance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.performance small {
+  font-weight: 500;
+  opacity: 0.7;
+}

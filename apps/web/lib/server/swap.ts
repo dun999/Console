@@ -170,6 +170,14 @@ export async function prepareSwap(member: Member, request: unknown) {
         ? undefined
         : "Verify " + asset.symbol + " mint · " + asset.mint,
     at: Math.min(a.lastUpdatedAt, b.lastUpdatedAt),
+    live: asset.id
+      ? {
+          id: asset.id,
+          symbol: asset.symbol,
+          currency: "usd",
+          price: (asset === pay ? a : b).usd,
+        }
+      : undefined,
     outputMint: receive.mint,
     swapId: route.swapId,
     fill: route.fill,

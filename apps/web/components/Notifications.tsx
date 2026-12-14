@@ -1,7 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, ChevronDown, Gift } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Gift,
+  ShieldAlert,
+  TrendingDown,
+  TrendingUp,
+  UsersRound,
+} from "lucide-react";
+import type { MarketAlert } from "@/lib/explore";
+import { compact } from "./MarketParts";
 import {
   explorerTx,
   short,
@@ -49,6 +59,135 @@ export function useWrappedGifts() {
   return useActivity().data?.filter(wrapped).length ?? 0;
 }
 
+// CoinGecko data is mainnet data, whatever cluster the wallet uses.
+const mainnetTx = (tx: string) => "https://solscan.io/tx/" + tx;
+
+function AlertLine({ alert: a }: { alert: MarketAlert }) {
+  const t = useText();
+  if (a.kind === "trade") {
+    const sold = a.side === "sell";
+    const Icon = sold ? TrendingDown : TrendingUp;
+    return (
+      <div className="market-alert" data-tone={sold ? "warn" : "info"}>
+        <Icon size={20} aria-hidden />
+        <div>
+          <b>
+            {sold
+              ? t(
+                  `Whale sold ${compact(a.usd, "usd")} of ${a.symbol}`,
+                  `Whale menjual ${a.symbol} senilai ${compact(a.usd, "usd")}`,
+                )
+              : t(
+                  `Whale bought ${compact(a.usd, "usd")} of ${a.symbol}`,
+                  `Whale membeli ${a.symbol} senilai ${compact(a.usd, "usd")}`,
+                )}
+          </b>
+          <small>
+            {a.share !== null &&
+              t(
+                `${a.share.toFixed(1)}% of the ${a.dex} pool · `,
+                `${a.share.toFixed(1)}% dari pool ${a.dex} · `,
+              )}
+            {brief(new Date(a.at).toISOString())} ·{" "}
+            <a href={mainnetTx(a.tx)} target="_blank" rel="noreferrer">
+              {t("Transaction", "Transaksi")}
+            </a>{" "}
+            ·{" "}
+            <Go to={{ page: "poolBrief", id: a.pool }}>{t("Pool", "Pool")}</Go>
+          </small>
+        </div>
+      </div>
+    );
+  }
+  if (a.kind === "holders")
+    return (
+      <div className="market-alert" data-tone="warn">
+        <UsersRound size={20} aria-hidden />
+        <div>
+          <b>
+            {t(
+              `Top 10 wallets hold ${a.top10}% of ${a.symbol}`,
+              `10 dompet teratas memegang ${a.top10}% ${a.symbol}`,
+            )}
+          </b>
+          <small>
+            {t(
+              "Concentrated supply can move the price fast. Some may be exchange or treasury wallets.",
+              "Pasokan yang terpusat bisa menggerakkan harga dengan cepat. Sebagian bisa jadi dompet bursa atau treasuri.",
+            )}
+          </small>
+        </div>
+      </div>
+    );
+  return (
+    <div className="market-alert" data-tone="warn">
+      <ShieldAlert size={20} aria-hidden />
+      <div>
+        <b>
+          {a.mintAuthority && a.freezeAuthority
+            ? t(
+                `${a.symbol} can still be minted and frozen`,
+                `${a.symbol} masih bisa dicetak dan dibekukan`,
+              )
+            : a.mintAuthority
+              ? t(
+                  `${a.symbol} can still be minted`,
+                  `${a.symbol} masih bisa dicetak`,
+                )
+              : t(
+                  `${a.symbol} accounts can be frozen`,
+                  `Akun ${a.symbol} bisa dibekukan`,
+                )}
+        </b>
+        <small>
+          {t(
+            "The issuer kept this authority on Solana.",
+            "Penerbit masih memegang otoritas ini di Solana.",
+          )}
+        </small>
+      </div>
+    </div>
+  );
+}
+
+// Whale trades and rug signals on the tokens this wallet holds.
+function MarketAlerts() {
+  const t = useText();
+  const alerts = useRead<MarketAlert[]>("alerts", 120000);
+  return (
+    <section
+      className="market-alerts"
+      aria-label={t("Market alerts", "Peringatan pasar")}
+    >
+      <h2>{t("Market alerts", "Peringatan pasar")}</h2>
+      {alerts.error ? (
+        <Status error={alerts.error} retry={alerts.mutate} />
+      ) : !alerts.data ? (
+        <p className="note" role="status">
+          {t(
+            "Checking your tokens for whale trades…",
+            "Memeriksa token kamu untuk transaksi whale…",
+          )}
+        </p>
+      ) : !alerts.data.length ? (
+        <p className="note">
+          {t(
+            "No whale trades or rug signals on your tokens in the last 24 hours.",
+            "Tidak ada transaksi whale atau tanda rug pada token kamu dalam 24 jam terakhir.",
+          )}
+        </p>
+      ) : (
+        <>
+          {alerts.data.map((a, i) => (
+            <AlertLine key={a.kind + a.mint + i} alert={a} />
+          ))}
+          <Attribution />
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Notifications() {
   const t = useText();
   const { guest } = useSession();
@@ -61,8 +200,8 @@ export function Notifications() {
         <h1>{t("Notifications", "Notifikasi")}</h1>
         <p>
           {t(
-            "Gifts from friends and your transfers, gifts and trades will appear here once you connect a wallet.",
-            "Hadiah dari teman serta transfer, hadiah, dan transaksimu akan muncul di sini setelah dompet terhubung.",
+            "Gifts from friends, whale alerts on your tokens and your transfers, gifts and trades will appear here once you connect a wallet.",
+            "Hadiah dari teman, peringatan whale pada tokenmu, serta transfer, hadiah, dan transaksimu akan muncul di sini setelah dompet terhubung.",
           )}
         </p>
         <Go className="button" to="invest">
@@ -102,6 +241,7 @@ export function Notifications() {
           ))}
         </section>
       )}
+      <MarketAlerts />
       <h2>{t("Activity", "Aktivitas")}</h2>
       {!history.length && (
         <p>{t("No transactions yet.", "Belum ada transaksi.")}</p>

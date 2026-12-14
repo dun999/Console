@@ -15,4 +15,6 @@ export type ChatReply = {
   // A drafted transaction the user reviews and signs.
   preview?: AgentPreview;
   plan?: IntentPlan;
+  // The answer used data from CoinGecko's MCP server.
+  mcp?: boolean;
 };

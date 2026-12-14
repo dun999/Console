@@ -4,6 +4,7 @@ import { useText, Attribution } from "./Common";
 import { explorerTx, short } from "@arunika/shared";
 import { ArrowUpRight } from "lucide-react";
 import { Go } from "./Navigation";
+import { LivePrice } from "./LivePrice";
 export function ReviewScreen({
   tx,
   children,
@@ -52,6 +53,7 @@ export function ReviewScreen({
         {d.warning && <strong>{d.warning}</strong>}
         {d.note && <p>{d.note}</p>}
         <p>{d.fee}</p>
+        {d.live && <LivePrice live={d.live} />}
         {d.at && <Attribution at={d.at} />}
         {tx.error && <Status error={tx.error} />}
         <button disabled={tx.busy} className="button" onClick={tx.sign}>

@@ -554,3 +554,28 @@
   margin-top: 8px;
   font-weight: 600;
 }
+
+/* Source mark for answers built from CoinGecko MCP data. */
+.mcp-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  margin-top: 8px;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid color-mix(in srgb, #8dc63f 55%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, #8dc63f 12%, transparent);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+}
+.mcp-mark svg {
+  color: #4b8b1f;
+}
+.mcp-mark:hover,
+.mcp-mark:focus-visible {
+  background: color-mix(in srgb, #8dc63f 22%, transparent);
+}

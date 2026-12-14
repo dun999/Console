@@ -13,7 +13,7 @@ import {
 import { Problem } from "@/lib/server/errors";
 import { limit, rows, sql } from "@/lib/server/db";
 import { contacts, recipient, giftRecipient } from "@/lib/server/contacts";
-import { portfolio, markets, chart } from "@/lib/server/assets";
+import { portfolio, performance, markets, chart } from "@/lib/server/assets";
 import { prices } from "@/lib/server/price";
 import { submit, refresh } from "@/lib/server/operations";
 import { activity, gift, reveal } from "@/lib/server/gifts";
@@ -26,6 +26,7 @@ import { chat, agentConfigured } from "@/lib/server/chat";
 import { devnetRouter } from "@/lib/server/router";
 import { settings, setLimits } from "@/lib/server/spending";
 import { readDiary } from "@/lib/server/diary";
+import { marketAlerts } from "@/lib/server/alerts";
 import { rpc } from "@/lib/server/chain";
 export const maxDuration = 60;
 async function health() {
@@ -103,6 +104,8 @@ async function run(req: NextRequest, path: string) {
       return positions(m.address, true);
     case "GET portfolio":
       return portfolio(m);
+    case "GET performance":
+      return performance(m);
     case "GET resolve":
       return query("gift")
         ? giftRecipient(m, query("q"))
@@ -155,6 +158,8 @@ async function run(req: NextRequest, path: string) {
       return readDiary(m.id, query("month"), m.currency);
     case "GET activity":
       return activity(m);
+    case "GET alerts":
+      return marketAlerts(m);
   }
   const [part, id, action] = path.split("/");
   if (part === "pools" && id)

@@ -119,6 +119,12 @@ function ContractData({
             items={[
               [t("Holders", "Pemegang"), data.holders?.toLocaleString()],
               [
+                t("Top 10 wallets", "10 dompet teratas"),
+                data.top10 === null
+                  ? null
+                  : data.top10 + t("% of supply", "% pasokan"),
+              ],
+              [
                 t("GT verified", "Verifikasi GT"),
                 data.verified === null
                   ? null

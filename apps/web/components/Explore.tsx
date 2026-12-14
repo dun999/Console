@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import {
   tabs,
+  views,
   poolOrders,
   formatPrice,
   grossFees,
@@ -135,18 +136,79 @@ function TokenLine({ item }: { item: Token }) {
     </Go>
   );
 }
+function MarketView() {
+  const t = useText();
+  const {
+    filters: { mode, view },
+    update,
+  } = useDiscovery();
+  const names = {
+    top: t("Market cap", "Kapitalisasi"),
+    trending: t("Trending", "Populer"),
+    gainers: t("Top gainers", "Naik tertinggi"),
+    losers: t("Top losers", "Turun terdalam"),
+  };
+  const notes = {
+    top: "",
+    trending:
+      mode === "degen"
+        ? t(
+            "Most searched on CoinGecko in the last 24 hours, on Solana.",
+            "Paling banyak dicari di CoinGecko dalam 24 jam terakhir, di Solana.",
+          )
+        : t(
+            "Coins from your list that are trending on CoinGecko.",
+            "Koin dari daftarmu yang sedang populer di CoinGecko.",
+          ),
+    gainers:
+      mode === "degen"
+        ? t(
+            "CoinGecko top gainers over 24 hours with a Solana mint.",
+            "Kenaikan tertinggi 24 jam versi CoinGecko dengan mint Solana.",
+          )
+        : t(
+            "Your list, by 24-hour gain.",
+            "Daftarmu, menurut kenaikan 24 jam.",
+          ),
+    losers:
+      mode === "degen"
+        ? t(
+            "CoinGecko top losers over 24 hours with a Solana mint.",
+            "Penurunan terdalam 24 jam versi CoinGecko dengan mint Solana.",
+          )
+        : t(
+            "Your list, by 24-hour loss.",
+            "Daftarmu, menurut penurunan 24 jam.",
+          ),
+  };
+  return (
+    <>
+      <div className="venue-controls">
+        <Picker
+          label={t("Show", "Tampilkan")}
+          value={view}
+          options={views.map((value) => ({ value, label: names[value] }))}
+          onChange={(view) => update({ view })}
+        />
+      </div>
+      {notes[view] && <p className="note">{notes[view]}</p>}
+    </>
+  );
+}
 function TokenFeed() {
   const {
-    filters: { mode, tab, q, page },
+    filters: { mode, tab, q, page, view },
   } = useDiscovery();
   const { me } = useSession();
   const t = useText();
+  const moving = tab === "crypto" && !q && view !== "top";
   const { data, error, mutate } = useMarket<MarketPage>("feed", {
     tab,
     mode,
     q,
     page: String(page),
     currency: me.currency,
+    ...(moving ? { view } : {}),
   });
   if (error || !data) return <Status error={error} retry={mutate} />;
   const tokens = data.items;
@@ -155,10 +217,15 @@ function TokenFeed() {
     <>
       {!data.items.length ? (
         <p className="status">
-          {t(
-            "No matching assets in this mode.",
-            "Tidak ada aset yang cocok di mode ini.",
-          )}
+          {moving
+            ? t(
+                "Nothing in this mode right now.",
+                "Belum ada di mode ini sekarang.",
+              )
+            : t(
+                "No matching assets in this mode.",
+                "Tidak ada aset yang cocok di mode ini.",
+              )}
         </p>
       ) : (
         <>
@@ -204,6 +271,7 @@ function DexFeed() {
     top: t("Top pools", "Teratas"),
     trending: t("Trending", "Populer"),
     new: t("New pools", "Pool baru"),
+    screened: t("Screened", "Tersaring"),
   };
   const exchanges = Array.from(new Set(data?.items.map((p) => p.dex)));
   return (
@@ -241,6 +309,14 @@ function DexFeed() {
           />
         )}
       </div>
+      {mode === "degen" && !q && order === "screened" && (
+        <p className="note">
+          {t(
+            "CoinGecko Megafilter · GT Score 75+, listed on CoinGecko, $50K+ liquidity and $25K+ 24h volume. Still verify both mints.",
+            "Megafilter CoinGecko · GT Score 75+, terdaftar di CoinGecko, likuiditas $50 ribu+ dan volume 24 jam $25 ribu+. Tetap periksa kedua mint.",
+          )}
+        </p>
+      )}
       {sort === "ratio" && (
         <p className="note">
           {t(
@@ -294,7 +370,7 @@ function DexFeed() {
 export function Explore() {
   const t = useText();
   const {
-    filters: { mode, tab, page, q, order },
+    filters: { mode, tab, page, q, order, view },
     update,
   } = useDiscovery();
   const names = {
@@ -326,18 +402,19 @@ export function Explore() {
           </button>
         ))}
       </div>
-      <MarketSearch key={[tab, mode, order].join("/")} />
-      {tab === "crypto" && (
+      <MarketSearch key={[tab, mode, order, view].join("/")} />
+      {tab === "crypto" && !q && <MarketView />}
+      {tab === "crypto" && (view === "top" || !!q) && (
         <p className="note">
           {mode === "safe"
             ? t(
-                "Solana · Top 3 by market cap",
-                "Solana · 3 terbesar menurut kapitalisasi",
+                "Solana · Top 10 by market cap · No meme coins or extra stablecoins",
+                "Solana · 10 terbesar menurut kapitalisasi · Tanpa koin meme atau stablecoin tambahan",
               )
             : mode === "balanced"
               ? t(
-                  "Solana · Top 25 by market cap",
-                  "Solana · 25 terbesar menurut kapitalisasi",
+                  "Solana · Top 25 by market cap · No meme coins",
+                  "Solana · 25 terbesar menurut kapitalisasi · Tanpa koin meme",
                 )
               : t(
                   "Solana · Verify the mint before trading",
@@ -357,8 +434,8 @@ export function Explore() {
         <p className="note">
           {mode === "safe"
             ? t(
-                "Solana · Top 3 assets · $1M minimum",
-                "Solana · 3 teratas · Min. $1 juta",
+                "Solana · Top 10 assets · $1M minimum",
+                "Solana · 10 teratas · Min. $1 juta",
               )
             : mode === "balanced"
               ? t(

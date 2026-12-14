@@ -2,20 +2,22 @@ import { iconURL } from "../icons";
 import "server-only";
 import { candleSeries, type LiquidityMove } from "../market-history";
 import { z } from "zod";
-import { sol } from "@arunika/shared";
+import { mainnetUsdc, sol } from "@arunika/shared";
 import type {
   Contract,
   DexPool,
+  Holder,
   Mode,
   PoolOrder,
   PoolPage,
   PoolSide,
   Security,
   TokenDetail,
+  Trade,
 } from "../explore";
 import { solanaAddress, approvedPairs, coinId } from "./catalog";
 import { registry } from "./assets";
-import { gecko } from "./price";
+import { gecko, paidPlan } from "./price";
 import { Problem } from "./errors";
 
 const root = "onchain/networks/solana/";
@@ -159,6 +161,12 @@ async function expanded(items: DexPool[]) {
   return items.map((p) => enriched.get(p.address) ?? p);
 }
 
+// Megafilter: trending Solana pools whose base token has a GT Score of 75+,
+// a CoinGecko listing, real liquidity and recent volume.
+const screener =
+  "onchain/pools/megafilter?networks=solana&checks=good_gt_score,on_coingecko" +
+  "&reserve_in_usd_min=50000&h24_volume_usd_min=25000&sort=h6_trending&";
+
 export async function poolPage({
   mode,
   order,
@@ -175,15 +183,21 @@ export async function poolPage({
   // Start with liquid reference pairs, then verify BOTH addresses against the current ranking.
 
   const target = token ?? (mode === "degen" ? undefined : sol);
+  if (!target && !q && order === "screened" && !paidPlan)
+    throw new Problem("The pool screener needs a CoinGecko Analyst key.", 503);
   const path = target
     ? root + "tokens/" + target + "/pools?"
     : q
       ? "onchain/search/pools?network=solana&query=" +
         encodeURIComponent(q) +
         "&"
-      : root +
-        { top: "pools", new: "new_pools", trending: "trending_pools" }[order] +
-        "?";
+      : order === "screened"
+        ? screener
+        : root +
+          { top: "pools", new: "new_pools", trending: "trending_pools" }[
+            order
+          ] +
+          "?";
   const [raw, approved] = await Promise.all([
     gecko(path + include + "&page=" + page, pools, 120),
     mode === "degen" ? null : approvedPairs(mode),
@@ -224,7 +238,47 @@ export async function poolDetail({ address }: Contract) {
   return item;
 }
 
-export async function tokenSecurity({ address }: Contract): Promise<Security> {
+// Top holders is an Analyst feature and in beta. Missing data stays null.
+export async function topHolders({
+  address,
+}: Contract): Promise<{ top10: number; largest: Holder[] } | null> {
+  if (!paidPlan) return null;
+  const result = await gecko(
+    root + "tokens/" + address + "/top_holders?holders=10",
+    z.object({
+      data: z.object({
+        attributes: z.object({
+          holders: z.array(
+            z.object({
+              address: z.string(),
+              label: z.string().nullish(),
+              percentage: numeric,
+            }),
+          ),
+        }),
+      }),
+    }),
+    900,
+  );
+  const holders = result.data.attributes.holders.slice(0, 10);
+  if (!holders.length) return null;
+  const top10 = holders.reduce(
+    (sum, h) => sum + (number(h.percentage) ?? 0),
+    0,
+  );
+  return {
+    top10: Math.min(100, Math.round(top10 * 10) / 10),
+    largest: holders.slice(0, 3).map((h) => ({
+      address: h.address,
+      label: h.label?.slice(0, 60) ?? null,
+      percent: number(h.percentage),
+    })),
+  };
+}
+
+export async function tokenSecurity(contract: Contract): Promise<Security> {
+  const { address } = contract;
+  const holders = topHolders(contract).catch(() => null);
   const result = await gecko(
     root + "tokens/" + address + "/info",
     z.object({
@@ -250,7 +304,94 @@ export async function tokenSecurity({ address }: Contract): Promise<Security> {
     freeze: a.freeze_authority ?? null,
     honeypot: typeof a.is_honeypot === "boolean" ? a.is_honeypot : null,
     verified: a.gt_verified ?? null,
+    top10: (await holders)?.top10 ?? null,
   };
+}
+
+// Pool liquidity can be inflated by a worthless token on one side. Measure a
+// pool only by its SOL, USDC or USDT side, which has a real price.
+const trusted = new Set([
+  sol,
+  mainnetUsdc,
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+]);
+export function pairedDepth(pool: DexPool, mint: string) {
+  const other =
+    pool.base.address === mint
+      ? pool.quote
+      : pool.quote.address === mint
+        ? pool.base
+        : null;
+  if (!other || !trusted.has(other.address) || other.address === mint)
+    return null;
+  return other.value;
+}
+// The deepest real market for a mint, where whale trades are most visible.
+export async function deepestPool(mint: string) {
+  const { items } = await poolPage({
+    mode: "degen",
+    order: "top",
+    page: 1,
+    q: "",
+    token: mint,
+  });
+  return (
+    items
+      .map((pool) => ({ pool, depth: pairedDepth(pool, mint) }))
+      .filter((p) => p.depth !== null && p.depth > 0)
+      .sort((a, b) => b.depth! - a.depth!)[0]?.pool ?? null
+  );
+}
+
+const signature = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+// Trades in the last 24 hours at or above a USD size. Buy and sell are from the
+// point of view of `token`, so a SOL holder sees SOL sells in a SOL/USDC pool.
+export async function largeTrades(
+  { address }: Contract,
+  minUsd: number,
+  token?: string,
+): Promise<Trade[]> {
+  const result = await gecko(
+    root +
+      "pools/" +
+      address +
+      "/trades?trade_volume_in_usd_greater_than=" +
+      Math.max(0, Math.round(minUsd)) +
+      (token ? "&token=" + token : ""),
+    z.object({
+      data: z.array(
+        z.object({
+          attributes: z.object({
+            block_timestamp: z.iso.datetime({ offset: true }),
+            kind: z.enum(["buy", "sell"]),
+            volume_in_usd: numeric,
+            tx_hash: z.string(),
+            tx_from_address: z.string().nullish(),
+          }),
+        }),
+      ),
+    }),
+    60,
+  );
+  return result.data
+    .flatMap(({ attributes: a }) => {
+      const usd = number(a.volume_in_usd);
+      if (usd === null || !signature.test(a.tx_hash)) return [];
+      return [
+        {
+          kind: a.kind,
+          usd,
+          at: Date.parse(a.block_timestamp),
+          tx: a.tx_hash,
+          wallet:
+            a.tx_from_address &&
+            solanaAddress.safeParse(a.tx_from_address).success
+              ? a.tx_from_address
+              : null,
+        },
+      ];
+    })
+    .sort((a, b) => b.at - a.at);
 }
 
 // Unlisted contracts have DEX data in USD, without a global ranking or a CoinGecko coin ID.

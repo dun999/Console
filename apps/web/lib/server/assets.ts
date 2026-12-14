@@ -11,6 +11,7 @@ import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 import { z } from "zod";
 import Decimal from "decimal.js";
 import { featuredIcons, iconURL } from "../icons";
+import type { Performance } from "../explore";
 import { gecko, prices, keyedPrices } from "./price";
 import type { Member } from "./auth";
 import { rpc, key, mintDetails } from "./chain";
@@ -185,6 +186,64 @@ export async function portfolio(
       ? Math.min(...quotes.map((p) => p.lastUpdatedAt))
       : undefined,
   };
+}
+const dayMs = 86400000;
+// What the wallet's current holdings were worth 7 and 30 days ago, from
+// CoinGecko daily closes. Unpriced and unlisted tokens are left out of both sides.
+export async function performance(
+  m: Pick<Member, "address" | "currency">,
+  connection = rpc(),
+): Promise<Performance> {
+  const { holdings } = await portfolio(m, connection);
+  const now = Date.now();
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const listed = holdings
+    .filter((h) => h.id && h.value !== null && h.value > 0)
+    .slice(0, 10);
+  const series = await Promise.all(
+    listed.map((h) =>
+      gecko(
+        "coins/" +
+          h.id +
+          "/market_chart/range?vs_currency=" +
+          m.currency +
+          "&from=" +
+          day(now - 31 * dayMs) +
+          "&to=" +
+          day(now) +
+          "&interval=daily",
+        z.object({ prices: z.array(z.tuple([z.number(), z.number()])) }),
+        3600,
+      )
+        .then((r) => r.prices)
+        .catch(() => null),
+    ),
+  );
+  const windows = [7, 30].flatMap((days) => {
+    const target = now - days * dayMs;
+    let then = new Decimal(0),
+      current = new Decimal(0);
+    listed.forEach((h, i) => {
+      const points = series[i];
+      if (!points?.length) return;
+      const [at, price] = points.reduce((best, p) =>
+        Math.abs(p[0] - target) < Math.abs(best[0] - target) ? p : best,
+      );
+      if (Math.abs(at - target) > 1.5 * dayMs) return;
+      then = then.add(new Decimal(h.amount).mul(price));
+      current = current.add(h.value!);
+    });
+    if (then.lte(0)) return [];
+    return [
+      {
+        days,
+        then: then.toNumber(),
+        now: current.toNumber(),
+        change: current.div(then).minus(1).mul(100).toNumber(),
+      },
+    ];
+  });
+  return { windows, currency: m.currency };
 }
 export async function unknownPrices(addresses: string[], currency: string) {
   const data = await gecko(

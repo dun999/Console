@@ -98,6 +98,7 @@ export async function quoteSwap(m: Member, trade: ManualTrade | PlannedTrade) {
       (quote.feeBps ?? 0) / 100 +
       "% swap fee",
     at: price.lastUpdatedAt,
+    live: { id: asset, symbol: token.symbol, currency, price: price.value },
     swapId: quote.swapId,
     fill: quote.fill,
     outputMint,

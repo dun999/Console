@@ -121,3 +121,75 @@ describe.runIf(process.env.LIVE_COINGECKO === "1")("CoinGecko live", () => {
     35000,
   );
 });
+
+describe.runIf(process.env.LIVE_COINGECKO === "1")(
+  "CoinGecko live: modes, movers, whales and MCP",
+  () => {
+    it("lists Safe as ten crypto coins without memes or extra stablecoins", async () => {
+      const { marketPage } = await import("../lib/server/catalog");
+      const { memeCoins } = await import("../lib/server/categories");
+      const [safe, memes] = await Promise.all([
+        marketPage("safe", "crypto", "usd", 1, ""),
+        memeCoins(),
+      ]);
+      expect(safe.items).toHaveLength(10);
+      const ids = safe.items.map((t) => t.id);
+      expect(ids).toEqual(expect.arrayContaining(["solana", "usd-coin"]));
+      expect(ids.filter((id) => memes.has(id))).toEqual([]);
+      expect(ids).not.toContain("usds");
+      console.log("Safe:", safe.items.map((t) => t.symbol).join(" "));
+    }, 60000);
+
+    it("finds trending and movers inside each mode", async () => {
+      const { moversPage } = await import("../lib/server/catalog");
+      for (const mode of ["safe", "degen"] as const)
+        for (const view of ["trending", "gainers", "losers"] as const) {
+          const page = await moversPage(mode, "usd", view);
+          console.log(mode, view, page.items.map((t) => t.symbol).join(" "));
+          if (view !== "trending")
+            for (const t of page.items)
+              expect(view === "gainers" ? t.change! > 0 : t.change! < 0).toBe(
+                true,
+              );
+        }
+    }, 60000);
+
+    it.runIf(keyedPrices)(
+      "reads top holders, the deepest real SOL pool and its whale trades",
+      async () => {
+        const { topHolders, deepestPool, largeTrades, poolPage } =
+          await import("../lib/server/dex");
+        const jup = await topHolders({
+          network: "solana",
+          address: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        });
+        expect(jup?.top10).toBeGreaterThan(0);
+        const pool = await deepestPool(
+          "So11111111111111111111111111111111111111112",
+        );
+        expect(pool?.name).toMatch(/SOL/);
+        expect(pool?.name).toMatch(/USDC|USDT/);
+        const trades = await largeTrades(pool!, 25000, pool!.base.address);
+        console.log(pool?.name, pool?.dex, "trades ≥ $25K:", trades.length);
+        for (const t of trades) expect(t.usd).toBeGreaterThanOrEqual(25000);
+        const screened = await poolPage({
+          mode: "degen",
+          order: "screened",
+          page: 1,
+          q: "",
+        });
+        console.log("Screened:", screened.items.map((p) => p.name).slice(0, 5));
+        expect(screened.items.length).toBeGreaterThan(0);
+      },
+      60000,
+    );
+
+    it("runs SDK code through CoinGecko's MCP server", async () => {
+      const { callMcp } = await import("../lib/server/mcp");
+      const text = await callMcp("execute", {
+        code: "async function run(client) { const g = await client.global.get(); return { btc: g.data.market_cap_percentage.btc }; }",
+      });
+      expect(JSON.parse(text).result.btc).toBeGreaterThan(0);
+    }, 60000);
+  },
+);

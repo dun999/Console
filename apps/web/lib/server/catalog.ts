@@ -11,9 +11,11 @@ import {
   type Token,
   type TokenDetail,
   type MarketPage,
+  type View,
 } from "../explore";
 import { coinDirectory } from "./assets";
-import { gecko } from "./price";
+import { gecko, paidPlan } from "./price";
+import { hiddenIn } from "./categories";
 import { Problem } from "./errors";
 
 export const coinId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,149}$/);
@@ -116,13 +118,14 @@ export function tokenContract(
 
 async function solanaMarkets(currency: string, mode: Mode, page = 1) {
   const count = mode === "degen" ? 25 : 50;
-  const [markets, directory] = await Promise.all([
+  const [markets, directory, hidden] = await Promise.all([
     quotes(currency, {
       category: "solana-ecosystem",
       per_page: String(count),
       page: String(page),
     }),
     coinDirectory(),
+    hiddenIn(mode),
   ]);
   const wanted = new Set(markets.map((item) => item.id));
   const mints = new Map([["solana", sol]]);
@@ -138,7 +141,7 @@ async function solanaMarkets(currency: string, mode: Mode, page = 1) {
     if (contract) mints.set(id, contract.address);
   }
   const items = ranked(
-    markets.filter((item) => mints.has(item.id)),
+    markets.filter((item) => mints.has(item.id) && !hidden.has(item.id)),
     mode,
   );
   return {
@@ -256,4 +259,84 @@ export async function insights(id: string) {
     900,
   );
   return result.filter((i) => i.related_coin_ids.includes(id));
+}
+
+// Trending and movers stay inside the mode. Safe and Balanced use their own
+// ranked list. Degen uses CoinGecko's trending search and top movers on Solana.
+export async function moversPage(
+  mode: Mode,
+  currency: string,
+  view: Exclude<View, "top">,
+): Promise<MarketPage> {
+  const byChange = (items: Token[]) => {
+    const sorted = items
+      .filter(
+        (t) =>
+          t.change !== null &&
+          (view === "gainers" ? t.change > 0 : t.change < 0),
+      )
+      .sort((a, b) => (view === "gainers" ? 1 : -1) * (b.change! - a.change!));
+    return { items: sorted.slice(0, 15), more: false };
+  };
+  const trend =
+    view === "trending"
+      ? gecko(
+          "search/trending" + (paidPlan ? "?show_max=coins" : ""),
+          z.object({
+            coins: z.array(z.object({ item: z.object({ id: z.string() }) })),
+          }),
+          300,
+        ).then((r) => r.coins.map((c) => c.item.id))
+      : null;
+  if (mode !== "degen") {
+    const { items } = await solanaMarkets(currency, mode);
+    if (!trend) return byChange(items);
+    const order = await trend;
+    return {
+      items: items
+        .filter((t) => order.includes(t.id))
+        .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)),
+      more: false,
+    };
+  }
+  const [directory, hidden] = await Promise.all([
+    coinDirectory(),
+    hiddenIn(mode),
+  ]);
+  const onSolana = new Set(
+    directory.filter((c) => c.platforms?.solana).map((c) => c.id),
+  );
+  onSolana.add("solana");
+  const eligible = (id: string) =>
+    coinId.safeParse(id).success &&
+    onSolana.has(id) &&
+    !hidden.has(id) &&
+    !id.endsWith("-xstock");
+  if (trend) {
+    const order = (await trend).filter(eligible).slice(0, 25);
+    if (!order.length) return { items: [], more: false };
+    const items = await quotes(currency, {
+      ids: order.join(","),
+      per_page: "25",
+    });
+    return {
+      items: items.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)),
+      more: false,
+    };
+  }
+  if (!paidPlan) return byChange((await solanaMarkets(currency, mode)).items);
+  const movers = z.array(z.object({ id: z.string() }));
+  const result = await gecko(
+    "coins/top_gainers_losers?vs_currency=usd&duration=24h&top_coins=1000",
+    z.object({ top_gainers: movers, top_losers: movers }),
+    300,
+  );
+  const ids = (view === "gainers" ? result.top_gainers : result.top_losers)
+    .map((c) => c.id)
+    .filter(eligible)
+    .slice(0, 25);
+  if (!ids.length) return { items: [], more: false };
+  return byChange(
+    await quotes(currency, { ids: ids.join(","), per_page: "25" }),
+  );
 }

@@ -163,6 +163,13 @@ export type Pool = {
   }[];
   price: Price;
 };
+// The quoted price of the token being traded, to compare with the live stream.
+export type LiveRef = {
+  id: string;
+  symbol: string;
+  currency: string;
+  price: number;
+};
 export type Review = {
   id: string;
   transaction: string;
@@ -173,6 +180,7 @@ export type Review = {
   recipient?: Recipient;
   at?: number;
   warning?: string;
+  live?: LiveRef;
 };
 export type Completed = {
   signature: string;

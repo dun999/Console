@@ -1,10 +1,10 @@
 import "server-only";
 import Decimal from "decimal.js";
 import { z } from "zod";
-import type { Price } from "@arunika/shared";
+import { assets, type Price } from "@arunika/shared";
 import type { Category, Diary } from "../diary";
 import { rows, sql } from "./db";
-import { currentPrice } from "./price";
+import { currentPrice, gecko, prices } from "./price";
 
 export type Cashflow = {
   category: Category;
@@ -49,6 +49,39 @@ export function legacyValue(
     : { category, usd: match[2].replaceAll(",", "") };
 }
 
+// The asset amount at the start of a generated payment summary, after the
+// sender prefix of a received payment: "0.5 SOL ≈ Rp…" or "Received from @a · 0.5 SOL".
+export function movedAsset(description: string) {
+  const body = description.replace(/^(Gift|Received) from @\w+ · /, "");
+  const match = /^(\d+(?:\.\d+)?) ([A-Za-z]+)(?: |$)/.exec(body);
+  const asset = assets.find((a) => a.symbol === match?.[2]);
+  if (!match || !asset || asset.id === "usd-coin") return null;
+  return { id: asset.id, quantity: new Decimal(match[1]) };
+}
+function categoryOf(kind: string, description: string): Category | null {
+  if (kind === "receive")
+    return description.startsWith("Gift from @") ? "giftReceived" : "receive";
+  return ["send", "gift", "contribute", "refund", "payout"].includes(kind)
+    ? (kind as Category)
+    : null;
+}
+// CoinGecko's daily snapshot at 00:00 UTC on the payment's date.
+async function priceOn(id: string, created: string, currency: string) {
+  const day = new Date(created).toISOString().slice(0, 10);
+  const result = await gecko(
+    "coins/" + id + "/history?date=" + day + "&localization=false",
+    z.object({
+      market_data: z.object({
+        current_price: z.record(z.string(), z.number()),
+      }),
+    }),
+    86400,
+  );
+  const price = result.market_data.current_price[currency];
+  if (!price) throw new Error("No historical price");
+  return new Decimal(price);
+}
+
 export async function readDiary(
   owner: string,
   month: string,
@@ -73,9 +106,27 @@ export async function readDiary(
     if (!rates.has(code)) rates.set(code, currentPrice("usd-coin", code));
     return rates.get(code)!;
   }
+  let lookups = 0;
   for (const { cashflow, kind, ...item } of payments) {
     const flow = cashflow ?? legacyValue(kind, item.description);
     if (!flow || !Number(flow.usd ?? flow.idr)) {
+      // Value old payments of a listed asset with the price on that day.
+      const moved = movedAsset(item.description);
+      const category = categoryOf(kind, item.description);
+      if (moved && category && lookups++ < 20) {
+        const price = await priceOn(moved.id, item.created, currency).catch(
+          () => null,
+        );
+        if (price) {
+          diary.entries.push({
+            ...item,
+            category,
+            amount: moved.quantity.mul(price).toFixed(),
+            historical: true,
+          });
+          continue;
+        }
+      }
       diary.missing++;
       continue;
     }
@@ -95,6 +146,21 @@ export async function readDiary(
       diary.converted = true;
     }
     diary.entries.push({ ...item, category: flow.category, amount });
+  }
+  // Then and now: the same amount of SOL, BTC or JUP at today's price.
+  const held = diary.entries.flatMap((entry) => {
+    const moved = movedAsset(entry.description);
+    return moved ? [{ entry, ...moved }] : [];
+  });
+  if (held.length) {
+    const quotes = await prices(
+      [...new Set(held.map((h) => h.id))],
+      currency,
+    ).catch(() => []);
+    for (const { entry, id, quantity } of held) {
+      const quote = quotes.find((q) => q.id === id);
+      if (quote) entry.today = quantity.mul(quote.value).toFixed();
+    }
   }
   return diary;
 }

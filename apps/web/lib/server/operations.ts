@@ -55,6 +55,7 @@ export async function prepare(
     note: d.note,
     at: d.at,
     warning: d.warning,
+    live: d.live,
     fee:
       displayUnits(BigInt(fee), 9).toFixed() +
       " SOL network fee" +

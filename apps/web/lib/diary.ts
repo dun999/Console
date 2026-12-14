@@ -18,6 +18,10 @@ export type Entry = {
   created: string;
   description: string;
   signature?: string;
+  // What the same amount of a volatile asset is worth now, in the diary currency.
+  today?: string;
+  // Valued with CoinGecko's price on that day because no rate was recorded.
+  historical?: boolean;
 };
 export type Diary = {
   entries: Entry[];

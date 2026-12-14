@@ -2,13 +2,14 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { PoolSort } from "@/lib/market-history";
 import useSWR from "swr";
-import { type Mode, type Tab, type PoolOrder } from "@/lib/explore";
+import { type Mode, type Tab, type PoolOrder, type View } from "@/lib/explore";
 import { useText } from "./Common";
 
 type Filters = {
   mode: Mode;
   tab: Tab;
   order: PoolOrder;
+  view: View;
   venue: string;
   sort: PoolSort;
   page: number;
@@ -23,6 +24,7 @@ const initial: Filters = {
   mode: "balanced",
   tab: "crypto",
   order: "top",
+  view: "top",
   venue: "",
   sort: "listed",
   page: 1,
@@ -48,7 +50,7 @@ export function DiscoveryProvider({
         venue: "",
         sort: "listed",
         page: 1,
-        q: changes.tab || changes.order ? "" : prev.q,
+        q: changes.tab || changes.order || changes.view ? "" : prev.q,
         ...changes,
       };
     });

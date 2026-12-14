@@ -12,6 +12,8 @@ const plan = z
   .enum(["public", "demo", "pro"])
   .parse(process.env.COINGECKO_PLAN || "public");
 export const keyedPrices = plan !== "public";
+// Analyst and above: top holders, top movers, the pool screener and the price stream.
+export const paidPlan = plan === "pro";
 export const ttl = z.coerce
   .number()
   .int()

@@ -14,6 +14,7 @@ import {
   ArrowUpRight,
   ChevronRight,
   SquarePen,
+  Sparkles,
 } from "lucide-react";
 import type { AgentPreview } from "@arunika/shared";
 import { compact, PairLogo, percent } from "./MarketParts";
@@ -99,6 +100,25 @@ function Facts({ table }: { table: AgentPreview }) {
     </div>
   );
 }
+// Marks an answer whose figures came through CoinGecko's MCP server.
+function McpMark() {
+  const t = useText();
+  return (
+    <a
+      className="mcp-mark"
+      href="https://docs.coingecko.com/docs/mcp-server?utm_source=conSOLe&utm_medium=referral"
+      target="_blank"
+      rel="noreferrer"
+      title={t(
+        "This answer used live data from CoinGecko's MCP server.",
+        "Jawaban ini memakai data langsung dari server MCP CoinGecko.",
+      )}
+    >
+      <Sparkles size={13} aria-hidden />
+      {t("Data by CoinGecko MCP", "Data dari CoinGecko MCP")}
+    </a>
+  );
+}
 function Answer({
   reply,
   active,
@@ -134,6 +154,7 @@ function Answer({
       {(coins.length > 0 || pools.length > 0) && (
         <Attribution at={coins[0]?.at ?? undefined} />
       )}
+      {reply.mcp && <McpMark />}
       {reply.table && <Facts table={reply.table} />}
       {reply.preview &&
         (reply.state ? (

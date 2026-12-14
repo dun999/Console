@@ -1,0 +1,41 @@
+/* Live CoinGecko stream price on the review screen. */
+.live-price {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--wash);
+  font-size: 14px;
+  text-align: left;
+}
+.live-price[data-moved="true"] {
+  background: color-mix(in srgb, #e5484d 12%, var(--wash));
+}
+.live-price .inline {
+  gap: 7px;
+}
+.live-price small {
+  color: var(--muted);
+}
+.live-source {
+  font-size: 11px;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #30a46c;
+  box-shadow: 0 0 0 0 color-mix(in srgb, #30a46c 60%, transparent);
+  animation: live-pulse 1.8s ease-out infinite;
+}
+@keyframes live-pulse {
+  70% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
