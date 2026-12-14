@@ -254,7 +254,8 @@ function Answer({
 
 export function Ask() {
   const t = useText();
-  const { authorize, guest, api } = useSession();
+  const session = useSession();
+  const { authorize, guest, api } = session;
   const { turns, send, pending, clear, finishPlan } = useConversation();
   const { back } = useNavigation();
   const [text, set] = useState("");
@@ -273,7 +274,7 @@ export function Ask() {
     const node = thread.current;
     if (!node) return;
     const latest = node.querySelector<HTMLElement>(
-      ".chat-turn:last-of-type .action-preview",
+      ".chat-turn:last-of-type .chat-response",
     );
     node.scrollTop = node.scrollHeight;
     if (latest && latest.offsetHeight > node.clientHeight) {
@@ -354,23 +355,35 @@ export function Ask() {
             )}
           </p>
         )}
-        {plan && (
-          <button
-            type="button"
-            className="button"
-            disabled={tx.busy}
-            onClick={() => tx.run(execute)}
-          >
-            {tx.busy
-              ? t("Preparing…", "Menyiapkan…")
-              : plan.trigger
-                ? t("Connect and review", "Hubungkan dan tinjau")
-                : t("Review transaction", "Tinjau transaksi")}
+        <div className="action-buttons">
+          {guest &&
+            (session.login ? (
+              <button type="button" className="button" onClick={session.login}>
+                {t("Sign in to approve", "Masuk untuk menyetujui")}
+              </button>
+            ) : (
+              <button type="button" className="button" onClick={edit}>
+                {t("Edit request", "Ubah permintaan")}
+              </button>
+            ))}
+          {plan && (
+            <button
+              type="button"
+              className="button"
+              disabled={tx.busy}
+              onClick={() => tx.run(execute)}
+            >
+              {tx.busy
+                ? t("Preparing…", "Menyiapkan…")
+                : plan.trigger
+                  ? t("Connect and review", "Hubungkan dan tinjau")
+                  : t("Review transaction", "Tinjau transaksi")}
+            </button>
+          )}
+          <button type="button" disabled={tx.busy} onClick={cancel}>
+            {t("Cancel", "Batal")}
           </button>
-        )}
-        <button type="button" disabled={tx.busy} onClick={cancel}>
-          {t("Cancel", "Batal")}
-        </button>
+        </div>
       </div>
     ) : null;
   const examples = [
@@ -460,29 +473,31 @@ export function Ask() {
                 <Mark size={21} />
                 {appName}
               </b>
-              {turn === last && tx.review ? (
-                <div className="action-preview" data-transaction="true">
-                  <ReviewScreen tx={tx} />
-                  <button
-                    className="cancel-review"
-                    type="button"
-                    disabled={tx.busy}
-                    onClick={cancel}
-                  >
-                    {t("Cancel transaction", "Batalkan transaksi")}
-                  </button>
-                </div>
-              ) : turn.reply ? (
-                <Answer
-                  prompt={turn.prompt}
-                  reply={turn.reply}
-                  edit={edit}
-                  actions={controls}
-                  active={turn === last && editing !== last.id}
-                />
-              ) : (
-                <p role="status">{t("Checking…", "Memeriksa…")}</p>
-              )}
+              <div className="chat-response">
+                {turn === last && tx.review ? (
+                  <div className="action-preview" data-transaction="true">
+                    <ReviewScreen tx={tx} />
+                    <button
+                      className="cancel-review"
+                      type="button"
+                      disabled={tx.busy}
+                      onClick={cancel}
+                    >
+                      {t("Cancel transaction", "Batalkan transaksi")}
+                    </button>
+                  </div>
+                ) : turn.reply ? (
+                  <Answer
+                    prompt={turn.prompt}
+                    reply={turn.reply}
+                    edit={edit}
+                    actions={controls}
+                    active={turn === last && editing !== last.id}
+                  />
+                ) : (
+                  <p role="status">{t("Checking…", "Memeriksa…")}</p>
+                )}
+              </div>
             </div>
           </div>
         ))}

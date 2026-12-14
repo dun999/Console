@@ -34,7 +34,7 @@ export function ActionPreview({
     <div className="action-preview" data-transaction={!!p.limits}>
       <div className="spread action-title">
         <h3>{p.title}</h3>
-        {active && p.limits && (
+        {active && p.limits && (!session.guest || session.login) && (
           <button
             type="button"
             aria-label={t("Edit request", "Ubah permintaan")}
@@ -145,11 +145,6 @@ export function ActionPreview({
               }
             >
               {t("Try $100", "Coba $100")}
-            </button>
-          )}
-          {session.guest && session.login && p.limits && (
-            <button type="button" onClick={session.login}>
-              {t("Sign in", "Masuk")}
             </button>
           )}
         </div>

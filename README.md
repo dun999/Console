@@ -49,12 +49,39 @@ Stocks and ETFs use the Solana-mapped xStocks category and CoinGecko's tokenized
 
 <p align="center">
   <img src="docs/ask.png" width="24%" alt="Ask conSOLe with suggested prompts">
-  <img src="docs/chat.png" width="24%" alt="SOL and USDC replies in one conversation">
+  <img src="docs/chat.png" width="24%" alt="SOL price and follow-up actions">
   <img src="docs/dexmenu.png" width="24%" alt="Exchange picker in Invest">
   <img src="docs/pool.png" width="24%" alt="Orca pool detail with chart and deposit link">
 </p>
 
 Start with **What is the price of SOL?** or tap **Ask conSOLe** on a token. Try **GT score** or **Find pools** to follow up. The conversation stays in memory across tabs until a new chat, page reload, account switch or mode change. Guest questions use CoinGecko lookups for prices, tokens and pools. Signed-in trade instructions require a separate review and wallet signature.
+
+### Wallet requests
+
+<p align="center">
+  <img src="docs/payment.png" width="31%" alt="SOL payment with an estimated fee and editable limits">
+  <img src="docs/patungan.png" width="31%" alt="Three-month Patungan with separate invitee and recipient">
+  <img src="docs/allocation.png" width="31%" alt="Editable SOL and USDC target weights">
+</p>
+
+Try a complete instruction, or start in **Patungan → Create with Ask conSOLe**. Ask prompts for missing amounts, recipients or deadlines. Guest drafts use public prices and cannot resolve private accounts or submit transactions.
+
+| Message | What Ask prepares |
+| --- | --- |
+| Send $2 to @abian | A SOL transfer for the dollar value. Specify USDC to send that token instead. Check the resolved destination at review. |
+| Kirim Rp50.000 ke @abian | A rupiah-denominated payment in SOL, rounded down to whole lamports. |
+| Create a $100 Patungan for three months and invite @abian | A fixed USDC goal with a Jakarta calendar deadline. The creator receives the payout by default. Invitees see the pool in Patungan after confirmation. No contribution is made by creating a pool. |
+| Contribute $5 to Patungan "Dinner" | A USDC contribution to a uniquely matching pool. Release, cancel and refund actions check eligibility before review. |
+| Allocate $100 conservatively | An editable example of 80% USDC and 20% SOL. Signed-in users see a single proposed swap for the difference. A specified budget uses a proportional slice of available SOL and USDC unless the request names the source. With no budget, Ask considers the available SOL and USDC balance after reserving 0.01 SOL for fees. Other holdings stay untouched. |
+| My balance, my Patungan or recent activity | A signed-in wallet summary. |
+
+The allocation preset is independent of market mode. SOL prices move and [USDC can diverge from its target](https://www.circle.com/legal/usdc-risk-factors). Prices and target amounts are estimates before swap costs.
+
+Use **Edit limits** in a draft or **Settings → Ask spending limits** to lower the per-action and rolling 24-hour limits. Zero disables positive spending. Limits apply to the quoted principal of Ask payments, gifts, contributions and trades. Pool goals, escrow releases, network fees, account rent, manual screens and external venues are outside this allowance. Postgres serializes reservations per member at submission. A second signature for a linked sell does not reserve the same plan again.
+
+A draft estimates [one Solana signature](https://solana.com/developers/docs/core/fees) per transaction. Review uses [getFeeForMessage](https://solana.com/developers/docs/rpc/http/getfeeformessage) and simulation to check the actual message and display its estimated network fee and SOL debit. Cancel discards an unsubmitted proposal. Each transaction requires explicit wallet approval.
+
+### Market research
 
 **Full analysis** shows price changes, position in the daily range, volume relative to market cap, available pool data and dated [CoinGecko Insights](https://docs.coingecko.com/reference/insights). Contract-only lookups use USD and can lack global rankings or news.
 
@@ -80,7 +107,7 @@ The landing tabs update [the homepage](http://localhost:3000/) in place. [Open t
 
 Public market research is available before sign-in. To skip Privy initialization entirely on localhost or loopback addresses, set `LOCAL_GUEST_ACCESS=1` in `apps/web/.env.local` and restart the server. Private account data and transactions still require authentication. Set the flag to `0` and restart to enable configured sign-in. The app name defaults to conSOLe and can be set with `NEXT_PUBLIC_APP_NAME` before building.
 
-For private screens, supply the relevant settings in `apps/web/.env.local`. Run `pnpm db:migrate` for new and existing Postgres databases and restart the app. Numbered SQL scripts run in order. The second migration adds the nullable `members.market_mode` column so existing members can choose on their next visit. Rebuild after changing any public environment variable.
+For private screens, supply the relevant settings in `apps/web/.env.local`. Run `pnpm db:migrate` for new and existing Postgres databases and restart the app. Numbered SQL scripts run in order. Migration 002 adds market mode. Migration 003 adds personal spending limits and reservation timestamps for Ask. Rebuild after changing any public environment variable.
 
 | Feature | Configuration |
 | --- | --- |
@@ -88,7 +115,7 @@ For private screens, supply the relevant settings in `apps/web/.env.local`. Run 
 | Account | Set `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET`, `DATABASE_URL` and `SOLANA_RPC_URL`. Enable email, Google, embedded Solana wallets and external wallets in Privy. Allow the app origin. |
 | Network | Use a Solana mainnet HTTPS RPC. Supply a separate browser-safe, origin-restricted `NEXT_PUBLIC_SOLANA_RPC_URL` with WebSocket support if needed. |
 | Swaps and orders | Supply `JUPITER_API_KEY`. Use a stable, private 32-byte base64 `APP_ENCRYPTION_KEY` for Jupiter refresh sessions. Rotating it requires users to reconnect. |
-| Ask | Set `ANTHROPIC_API_KEY` and an available `ANTHROPIC_MODEL` supporting structured responses and the configured effort. Only the entered instruction is sent to the parser. |
+| Ask | Set `ANTHROPIC_API_KEY` and an available `ANTHROPIC_MODEL` for structured intent parsing and trade orders. The parser receives the instruction, including any supplied names or addresses. Common wallet drafts also work through the local English and Indonesian parser. |
 | Patungan | Set `NEXT_PUBLIC_ARUNIKA_PROGRAM_ID` only after an authorized deployment matching the shared IDL. |
 | Scheduled reconciliation | Set a private `CRON_SECRET`. The Vercel schedule calls `/api/cron/sync-orders` daily at 03:00 UTC. The Orders page refreshes every 30 seconds while open. |
 
@@ -176,6 +203,6 @@ Design references included Figma's writing on [web typography and color](https:/
 - This is a local implementation. Production sign-in, funded transactions, live model evaluation, private-page performance, deployment and a published demo remain unverified. There has been no independent security audit. Resolve outstanding dependency advisories before handling real funds.
 - No rupiah deposit or withdrawal service is included. Funding uses Solana transfers. Users pay their own SOL fees and any token account rent. The wallet links to SOL purchases when low.
 - The app requires a supported region and eligibility confirmation for tokenized stocks. It blocks missing region data, the US, Canada, Australia, the UK and other restricted countries. `LOCAL_TEST_COUNTRY` is for development only. Review the [issuer restrictions](https://xstocks.com/partner) before launch. The geographic check alone does not establish eligibility.
-- Default order limits are USD 100 per order and USD 300 per rolling 24 hours. Trigger orders require USD 10, or USD 11 for the purchase plus exit flow. The app checks the latest 100 Jupiter order records on refresh. Exits can fail or require another review even after a purchase succeeds.
+- Default Ask ceilings are USD 100 per action and USD 300 per rolling 24 hours. Trigger orders require USD 10, or USD 11 for the purchase plus exit flow. The app checks the latest 100 Jupiter order records on refresh. Exits can fail or require another review even after a purchase succeeds.
 - Direct gifts require an existing recipient wallet. Claim links, Blinks, X handle resolution and alerts remain outside this implementation.
 - Mainnet deployment and each funded test require explicit owner approval. No public license has been selected.

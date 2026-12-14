@@ -87,7 +87,7 @@
   max-width: 85%;
   padding: 12px 17px;
   background: var(--ink);
-  color: var(--bg);
+  color: #fff;
   border-radius: 23px 23px 5px 23px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -238,7 +238,7 @@
 }
 .action-preview .spread {
   gap: 10px;
-  align-items: baseline;
+  align-items: center;
 }
 .action-preview dt {
   flex-shrink: 0;
@@ -262,25 +262,22 @@
   margin-top: 12px;
   font-size: 13px;
 }
-.action-preview .limits-shortcut {
-  font-size: 13px;
-  font-weight: 700;
-}
 .action-preview .follow-ups {
   flex-wrap: wrap;
   gap: 0 16px;
 }
 .action-preview .allocation-track {
   height: 10px;
-  background: var(--ink);
+  margin-top: 8px;
+  background: #636366;
   border-radius: 8px;
   overflow: hidden;
 }
 .allocation-track span {
   display: block;
-  background: #244aa2;
+  background: #fff;
   height: 100%;
-  border-right: 2px solid var(--bg);
+  border-right: 2px solid var(--ink);
 }
 .ask-limits summary {
   cursor: pointer;
@@ -341,31 +338,51 @@
   border-radius: 24px;
   letter-spacing: -0.025em;
 }
-.shell .mix-options button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--bg);
-}
 .action-preview strong[role="status"] {
   display: block;
   margin-top: 10px;
 }
 
-/* Only actionable replies use a surface. Plain answers stay in the thread. */
-.chat-answer > p,
-.chat-answer > [role="status"] {
+/* Actions reuse the message surface so a review never nests two cards. */
+.chat-response {
   width: fit-content;
-  border-radius: 4px 22px 22px;
-  background: var(--wash);
+  max-width: 100%;
+  border-radius: 5px 23px 23px;
   padding: 12px 16px;
+  color: #fff;
+  background: var(--ink);
+}
+.chat-response:has(.chat-result, .action-preview) {
+  width: 100%;
+}
+.chat-response:has(.action-preview[data-transaction="true"]) {
+  padding: 12px clamp(14px, 4.7cqw, 21px) 12px;
+  border-radius: 5px 26px 26px;
+  font-size: 14px;
+}
+.chat-response .pair .token-logo + .token-logo {
+  outline-color: var(--ink);
+}
+.chat-response .token-logo::after {
+  border-color: #fff;
+}
+.chat-response p {
   white-space: pre-line;
 }
-.action-preview[data-transaction="true"] {
-  --accent: var(--bg);
-  padding: 12px clamp(14px, 4.7cqw, 21px) 8px;
-  border-radius: 5px 26px 26px;
-  background: var(--ink);
-  color: var(--accent);
-  font-size: 14px;
+.chat-response .attribution {
+  opacity: 1;
+  font-size: 11px;
+}
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.action-buttons .button {
+  flex: 1;
+}
+.action-buttons button:not(.button) {
+  min-width: 30%;
 }
 .action-preview .action-title {
   align-items: center;
@@ -385,10 +402,6 @@
   max-width: 45%;
   font-size: 13px;
 }
-.action-preview .attribution {
-  font-size: 11px;
-  opacity: 1;
-}
 .action-preview .attribution a::before {
   width: 15px;
   height: 15px;
@@ -396,7 +409,7 @@
 .action-preview .fee-info {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   font-size: 13px;
   flex-wrap: wrap;
 }
@@ -414,7 +427,7 @@
 }
 .action-preview[data-transaction="true"] .button,
 .shell .action-preview .mix-options button[aria-pressed="true"] {
-  background: var(--accent);
+  background: #fff;
   color: var(--ink);
 }
 .action-preview .button {
@@ -424,24 +437,20 @@
   width: 100%;
   justify-content: center;
 }
-.action-preview .allocation-track {
-  margin-top: 8px;
-  background: var(--accent);
-}
 .action-preview .fee-detail,
 .action-preview[data-transaction="true"] p {
   font-size: 13px;
   line-height: 1.5;
 }
 .action-preview .plan-actions {
-  gap: 0;
-  margin-top: 6px;
+  gap: 10px;
+  margin-top: 12px;
 }
 .action-preview .follow-ups:empty {
   display: none;
 }
 .action-preview .limits-editor input {
-  background: var(--accent);
+  background: #fff;
   color: var(--ink);
   border-radius: 14px;
   padding: 0 12px;
@@ -481,5 +490,18 @@
   }
   .shell .mix-options button {
     font-size: 12px;
+  }
+}
+
+@media (max-height: 620px) {
+  .action-preview dl {
+    gap: 6px;
+    margin: 5px 0 9px;
+  }
+  .action-preview .guest-disclaimer {
+    margin-top: 6px;
+  }
+  .action-preview .plan-actions {
+    margin-top: 8px;
   }
 }

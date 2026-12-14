@@ -649,6 +649,28 @@ test("Ask drafts a pool, a SOL payment and an adjustable allocation without priv
   await expect(last).toContainText("Who should receive");
   await say("@abian");
   await expect(last).toContainText("They receive");
+  for (const selector of [".chat-user", ".chat-response"]) {
+    await expect(last.locator(selector)).toHaveCSS(
+      "color",
+      "rgb(255, 255, 255)",
+    );
+    await expect(last.locator(selector)).toHaveCSS(
+      "background-color",
+      "rgb(25, 25, 27)",
+    );
+  }
+  await expect(last).toContainText("0.000005 SOL");
+  await last.getByRole("button", { name: "Fee details", exact: true }).click();
+  await expect(last).toContainText("Priority fees and account rent");
+  await last.getByText("Edit limits", { exact: true }).click();
+  await expect(last.getByLabel(/Per action/)).toBeVisible();
+  await tap("Cancel");
+  await expect(last).toContainText("Cancelled");
+  await expect(last.locator(".action-preview")).toHaveCount(0);
+  await expect(last.locator(".chat-response")).toHaveCSS(
+    "color",
+    "rgb(255, 255, 255)",
+  );
   await tap("New chat");
   await tap("Allocate $100 conservatively");
   await expect(last).toContainText("$80.00");
