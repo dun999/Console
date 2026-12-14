@@ -528,3 +528,29 @@
     margin-top: 8px;
   }
 }
+.chat-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.chat-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  text-align: right;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.chat-name small,
+.chat-figure small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.chat-response > p + .chat-result,
+.chat-response > p + .action-preview {
+  margin-top: 12px;
+}
+.chat-status {
+  margin-top: 8px;
+  font-weight: 600;
+}

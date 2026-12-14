@@ -4,14 +4,13 @@ import {
   toSolanaWalletConnectors,
   useSignTransaction,
   useWallets,
-  useSignMessage,
 } from "@privy-io/react-auth/solana";
 import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
 import { type ReactNode } from "react";
-import bs58 from "bs58";
 import useSWR, { SWRConfig } from "swr";
 import { context, Status, type RequestFn, type Connection } from "./Session";
 import { GuestSession } from "./Guest";
+import { approvalGuard } from "@/lib/call-lock";
 import { useText } from "./Common";
 import { type Me } from "@arunika/shared";
 const url =
@@ -23,13 +22,18 @@ function Connected({ children }: AuthProps) {
   const { ready, login, logout, authenticated, getAccessToken, user } =
     usePrivy();
   const { wallets, ready: walletsReady } = useWallets();
-  const { signTransaction } = useSignTransaction(),
-    { signMessage } = useSignMessage();
+  const { signTransaction } = useSignTransaction();
   const t = useText();
+  const interrupted = t(
+    "Approval interrupted. Review and try again.",
+    "Persetujuan terhenti. Periksa dan coba lagi.",
+  );
   const api: RequestFn = async (path, body, method) => {
+    const check = path === "tx/submit" ? approvalGuard(interrupted) : null;
     const token = await getAccessToken();
     if (!token)
       throw new Error(t("Please sign in again.", "Silakan masuk lagi."));
+    check?.();
     const res = await fetch("/api/" + path, {
       headers: {
         Authorization: "Bearer " + token,
@@ -87,18 +91,6 @@ function Connected({ children }: AuthProps) {
     });
     return btoa(String.fromCharCode(...signedTransaction));
   };
-  async function authorize() {
-    if (!wallet) return;
-    const { challenge } = await api<{ challenge: string }>(
-      "jupiter/auth/challenge",
-      {},
-    );
-    const { signature } = await signMessage({
-      wallet,
-      message: new TextEncoder().encode(challenge),
-    });
-    await api("jupiter/auth/verify", { signature: bs58.encode(signature) });
-  }
   return (
     <SWRConfig key={me.address} value={{ provider: () => new Map() }}>
       <context.Provider
@@ -107,7 +99,6 @@ function Connected({ children }: AuthProps) {
           api,
           address: wallet.address,
           sign,
-          authorize,
           refresh: mutate,
           logout,
         }}

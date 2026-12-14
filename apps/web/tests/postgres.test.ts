@@ -1,4 +1,3 @@
-import { recordHistory } from "../lib/server/jupiter";
 import { expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { sql, rows, limit, one } from "../lib/server/db";
@@ -61,59 +60,6 @@ it.skipIf(!url)(
       await rows(sql`delete from operations where owner=${m.id}`);
       await rows(sql`delete from limits where owner=${m.id}`);
       await rows(sql`delete from members where id in (${m.id},${n.id})`);
-    }
-  },
-);
-
-it.skipIf(!url)(
-  "keeps only successful fills for the owner and deduplicates repeated syncs",
-  async () => {
-    if (!url || !new URL(url).pathname.endsWith("_test"))
-      throw new Error("Use a dedicated _test database.");
-    process.env.DATABASE_URL = url;
-    const owner = randomUUID(),
-      order = randomUUID(),
-      id = randomUUID();
-    const event = {
-      type: "fill",
-      state: "success",
-      txSignature: id,
-      timestamp: Date.now(),
-    };
-    const orders = [
-      {
-        id: order,
-        orderState: "filled",
-        events: [
-          event,
-          { ...event, txSignature: randomUUID(), state: "failed" },
-          { ...event, txSignature: randomUUID(), type: "deposit" },
-        ],
-      },
-    ];
-    await rows(sql`insert into members(id,address) values(${owner},${owner})`);
-    try {
-      await rows(
-        sql`insert into orders(id,owner,summary,state) values(${order},${owner},'test','open')`,
-      );
-      await recordHistory(randomUUID(), { orders });
-      expect(
-        await one(sql`select state from orders where id=${order}`),
-      ).toMatchObject({ state: "open" });
-      await recordHistory(owner, { orders });
-      await recordHistory(owner, { orders });
-      expect(
-        await one(sql`select state from orders where id=${order}`),
-      ).toMatchObject({ state: "filled" });
-      expect(
-        await rows(
-          sql`select signature,kind from activity where owner=${owner}`,
-        ),
-      ).toEqual([{ signature: id, kind: "fill" }]);
-    } finally {
-      await rows(sql`delete from activity where owner=${owner}`);
-      await rows(sql`delete from orders where owner=${owner}`);
-      await rows(sql`delete from members where id=${owner}`);
     }
   },
 );

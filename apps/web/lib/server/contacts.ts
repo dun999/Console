@@ -1,6 +1,7 @@
 import { resolve, getPrimaryDomain } from "@bonfida/spl-name-service";
 import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
+import { handleSchema } from "@arunika/shared";
 import { one, rows, sql } from "./db";
 import { Problem } from "./errors";
 import { rpc } from "./chain";
@@ -43,10 +44,18 @@ export async function recipient(m: Member, query: string) {
   );
   return { address, source: name, isFirstTime: !used };
 }
+// Gifts go only to conSOLe members by @handle, so the recipient has a gift to reveal.
+export async function giftRecipient(m: Member, query: string) {
+  const name = z.string().trim().max(100).parse(query);
+  const handle = name.startsWith("@") ? name.slice(1).toLowerCase() : "";
+  if (!handleSchema.safeParse(handle).success)
+    throw new Problem("Gifts go to a conSOLe @handle.");
+  return recipient(m, "@" + handle);
+}
 export async function contacts(m: Member, method: string, body: unknown) {
   if (method === "GET")
     return rows(
-      sql`select label,address,source,sns from contacts where owner=${m.id} order by lower(label)`,
+      sql`select c.label,c.address,c.source,c.sns,m.handle from contacts c left join members m on m.address=c.address where c.owner=${m.id} order by lower(c.label)`,
     );
   if (method === "DELETE") {
     const { address } = z.object({ address: z.string() }).parse(body);

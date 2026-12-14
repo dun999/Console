@@ -34,13 +34,16 @@ export type Destination =
         | "home"
         | "settings"
         | "mode"
-        | "activity"
+        | "notifications"
+        | "diary"
         | "receive"
         | "gift"
-        | "agent"
-        | "orders";
+        | "agent";
     }
-  | { page: "swap" | "coin" | "analysis" | "dex" | "poolBrief"; id: string }
+  | {
+      page: "swap" | "coin" | "analysis" | "dex" | "poolBrief" | "unwrap";
+      id: string;
+    }
   | { page: "invest" | "patungan"; id?: string }
   | { page: "send" | "contacts"; address?: string };
 
@@ -79,7 +82,10 @@ export function AppNavigation({
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Store the view and its scroll position, never form data or signed requests.
-    const saved: Destination | undefined = window.history.state?.conSOLe;
+    const stored = window.history.state?.conSOLe;
+    // Activity became Notifications. Restore an older saved view to the new page.
+    const saved: Destination | undefined =
+      stored?.page === "activity" ? { page: "notifications" } : stored;
     if (saved) queueMicrotask(() => setView(saved));
     else
       window.history.replaceState(

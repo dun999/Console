@@ -18,9 +18,13 @@ export const assets = [
   },
 ] as const;
 // Devnet builds of the escrow program accept a test mint, set with NEXT_PUBLIC_USDC_MINT.
-export const usdc =
-  process.env.NEXT_PUBLIC_USDC_MINT ||
-  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const mainnetUsdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const usdc = process.env.NEXT_PUBLIC_USDC_MINT || mainnetUsdc;
+// A test USDC mint means the app runs on devnet, so explorer links follow it.
+export const explorerTx = (signature: string) =>
+  "https://explorer.solana.com/tx/" +
+  signature +
+  (usdc === mainnetUsdc ? "" : "?cluster=devnet");
 export const sol = "So11111111111111111111111111111111111111112";
 export type SymbolName = (typeof assets)[number]["symbol"];
 export const priceSchema = z.object({
@@ -135,6 +139,7 @@ export type Contact = {
   address: string;
   source: string;
   sns: string | null;
+  handle?: string | null;
 };
 export type Recipient = {
   address: string;
@@ -171,23 +176,26 @@ export type Review = {
 };
 export type Completed = {
   signature: string;
-  orderId?: string;
   pool?: string;
-  more?: boolean;
 };
-export type Order = { id: string; summary: string; state: string };
 export type Activity = {
   signature: string;
   kind: string;
   description: string;
   counterparty?: string;
   created: string;
+  // A received gift. Amount and note arrive once it is revealed.
+  gift?: {
+    from: string;
+    opened: string | null;
+    summary?: string;
+    note?: string | null;
+  };
 };
 export type IntentPlan = {
   id: string;
   summary: string;
   at: number;
-  trigger: boolean;
 };
 export type SpendLimits = { perAction: number; daily: number };
 export type AgentPreview = {
@@ -249,66 +257,10 @@ export function checkPrice(
     .mul(10000)
     .lte(guard);
 }
-export const intentSchema = z.object({
-  kind: z.enum([
-    "buy",
-    "sell",
-    "price",
-    "send",
-    "gift",
-    "create",
-    "contribute",
-    "release",
-    "refund",
-    "cancel",
-    "allocate",
-    "unsupported",
-  ]),
-  asset: z.string(),
-  amount: z.number().nullable(),
-  currency: z.enum(["idr", "usd", "token", "percent"]).nullable(),
-  takeProfit: z.number().nullable(),
-  stopLoss: z.number().nullable(),
-  buyDrop: z.number().nullable(),
-  targetUsd: z.number().nullable(),
-  days: z.number().nullable(),
-  clarify: z.string().nullable(),
-});
-export type Intent = z.infer<typeof intentSchema>;
-export function validateIntent(i: Intent) {
-  if (i.kind !== "buy" && i.kind !== "sell") return false;
-  if (!i.currency || !i.amount || i.amount <= 0 || !Number.isFinite(i.amount))
-    return false;
-  if (i.kind === "buy" && (i.currency === "token" || i.currency === "percent"))
-    return false;
-  if (i.currency === "percent" && i.amount > 100) return false;
-  if (i.takeProfit !== null && (i.takeProfit < 1 || i.takeProfit > 500))
-    return false;
-  if (i.stopLoss !== null && (i.stopLoss < 1 || i.stopLoss > 95)) return false;
-  if (
-    i.buyDrop !== null &&
-    (i.kind !== "buy" || i.buyDrop <= 0 || i.buyDrop > 80)
-  )
-    return false;
-  if (
-    (i.buyDrop !== null || i.targetUsd !== null) &&
-    (i.takeProfit !== null || i.stopLoss !== null)
-  )
-    return false;
-  if (i.targetUsd !== null && (i.targetUsd <= 0 || i.buyDrop !== null))
-    return false;
-  return (
-    i.days === null || (Number.isInteger(i.days) && i.days > 0 && i.days <= 90)
-  );
-}
+// A draft the Ask agent prepared: what the user reviews, and the stored plan.
 export type AgentResult = {
   preview?: AgentPreview;
-  follow?: boolean;
-  message?: string;
-  send?: boolean;
   plan?: IntentPlan;
-  at?: number;
-  choices?: Market[];
 };
 
 // Accept the grouped form people paste from Indonesian banking apps.

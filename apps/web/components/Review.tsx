@@ -1,7 +1,7 @@
 import type { useTransaction } from "./Session";
 import { Status } from "./Session";
 import { useText, Attribution } from "./Common";
-import { short } from "@arunika/shared";
+import { explorerTx, short } from "@arunika/shared";
 import { ArrowUpRight } from "lucide-react";
 import { Go } from "./Navigation";
 export function ReviewScreen({
@@ -18,7 +18,7 @@ export function ReviewScreen({
       <div className="center form">
         <h1>{t("Confirmed", "Berhasil")}</h1>
         <a
-          href={"https://explorer.solana.com/tx/" + tx.receipt.signature}
+          href={explorerTx(tx.receipt.signature)}
           target="_blank"
           rel="noreferrer"
           className="inline"

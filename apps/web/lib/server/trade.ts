@@ -19,9 +19,10 @@ import { z } from "zod";
 import { currentPrice } from "./price";
 import { balance, rpc, key, unsigned } from "./chain";
 import { tradable } from "./assets";
+import { valuation } from "./diary";
 import { prepare } from "./operations";
-import { jupiter, transactionSchema } from "./jupiter";
-import { recipient } from "./contacts";
+import { devnetRouter, order } from "./router";
+import { recipient, giftRecipient } from "./contacts";
 import { Problem } from "./errors";
 import type { Member } from "./auth";
 
@@ -29,7 +30,6 @@ type ManualTrade = z.infer<typeof tradeSchema>;
 type PlannedTrade = Omit<ManualTrade, "amount"> & {
   raw: string;
   plan: string;
-  follow: boolean;
 };
 
 export function swap(m: Member, body: unknown) {
@@ -43,6 +43,8 @@ export async function quoteSwap(m: Member, trade: ManualTrade | PlannedTrade) {
   const { asset, currency, side } = trade;
   if (asset === "usd-coin")
     throw new Problem("Choose a different asset to swap.");
+  if (asset !== "solana" && (await devnetRouter()))
+    throw new Problem("Devnet swaps support SOL and USDC only.", 422);
   const buy = side === "buy";
   const [token, price, stable] = await Promise.all([
     tradable(asset, m.eligible),
@@ -58,23 +60,15 @@ export async function quoteSwap(m: Member, trade: ManualTrade | PlannedTrade) {
   const mint = token.mint.toBase58();
   const inputMint = buy ? usdc : mint,
     outputMint = buy ? mint : usdc;
-  const params = new URLSearchParams({
+  const quote = await order({
     inputMint,
     outputMint,
-    amount: String(raw),
+    amount: raw,
     taker: m.address,
-    slippageBps: "100",
+    slippageBps: 100,
   });
-  const quote = await jupiter(
-    "swap/v2/order?" + params,
-    transactionSchema.extend({
-      outAmount: z.string(),
-      inAmount: z.literal(raw.toString()),
-      inputMint: z.literal(inputMint),
-      outputMint: z.literal(outputMint),
-      feeBps: z.number().nullish(),
-    }),
-  );
+  if (!quote.transaction)
+    throw new Problem("No executable route. Check funds and try again.", 409);
   const tokens = displayUnits(
     buy ? quote.outAmount : raw,
     token.decimals,
@@ -98,14 +92,17 @@ export async function quoteSwap(m: Member, trade: ManualTrade | PlannedTrade) {
       : tokens + " " + token.symbol + " → ≈ " + cash + " USDC",
     note:
       money(Number(cash) * stable.value, currency) +
-      " · 1% slippage limit · " +
+      " · " +
+      quote.slippageBps / 100 +
+      "% slippage limit · " +
       (quote.feeBps ?? 0) / 100 +
       "% swap fee",
     at: price.lastUpdatedAt,
-    swapId: quote.requestId,
+    swapId: quote.swapId,
+    fill: quote.fill,
     outputMint,
     stock: token.stock,
-    ...("plan" in trade ? { plan: trade.plan, follow: trade.follow } : {}),
+    ...("plan" in trade ? { plan: trade.plan } : {}),
   });
 }
 export async function transfer(
@@ -120,7 +117,7 @@ export async function transfer(
   if (!gift && !["solana", "usd-coin"].includes(asset))
     throw new Problem("Choose SOL or USDC.");
   const [dest, token, price] = await Promise.all([
-    recipient(m, query),
+    gift ? giftRecipient(m, query) : recipient(m, query),
     tradable(asset, m.eligible),
     currentPrice(asset, currency),
   ]);
@@ -194,6 +191,14 @@ export async function transfer(
       : Number(amount) * (await currentPrice("usd-coin")).value > 1000000;
   return prepare(m, await unsigned(m.address, ix), {
     kind: gift ? "gift" : "send",
+    cashflow: {
+      category: gift ? "gift" : "send",
+      ...valuation(
+        displayUnits(raw, token.decimals, token.multiplier),
+        price,
+        currency,
+      ),
+    },
     plan: planned?.plan,
     title: gift ? "Review gift" : "Review transfer",
     recipient: dest,

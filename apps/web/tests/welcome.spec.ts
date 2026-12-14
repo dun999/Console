@@ -6,6 +6,29 @@ async function preview(page: Page) {
   await page.getByRole("button", { name: "Open wallet" }).click();
 }
 
+// The AI agent writes Ask's replies. UI tests answer with agent-shaped replies
+// built from live public data, and record what the page sent.
+type Sent = {
+  messages: { role: string; text: string }[];
+  lang: string;
+  about?: { coin?: string; pool?: string };
+  limits?: unknown;
+};
+async function stubChat(
+  page: Page,
+  answer: (sent: Sent) => Promise<Record<string, unknown>>,
+) {
+  const sent: Sent[] = [];
+  await page.route("**/api/public/chat", async (route) => {
+    const body = route.request().postDataJSON() as Sent;
+    sent.push(body);
+    await route.fulfill({ json: await answer(body) });
+  });
+  return sent;
+}
+const publicData = (page: Page, query: string) =>
+  page.request.get("/api/public/explore?" + query).then((r) => r.json());
+
 for (const width of [320, 390, 768, 1440, 1920])
   test("Market selector and layout at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: width < 500 ? 850 : 960 });
@@ -64,7 +87,6 @@ test("private routes require a token", async ({ request }) => {
   ).toBe(401);
   for (const endpoint of [
     "portfolio",
-    "orders",
     "contacts",
     "pools",
     "activity",
@@ -203,36 +225,56 @@ test("guests can browse and draft without sending a private request", async ({
   await expect(heading("Solana")).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
   await expect(heading("Invest")).toBeVisible();
+  const sol = await publicData(page, "topic=coin&id=solana&currency=idr");
+  const { items } = await publicData(page, "topic=pools&mode=balanced");
+  const sent = await stubChat(page, async ({ messages }) =>
+    /pool/i.test(messages.at(-1)!.text)
+      ? {
+          text: "These are the deepest Solana pools.",
+          pools: items.slice(0, 2),
+        }
+      : { text: "SOL is near its weekly low.", coins: [sol] },
+  );
   await open("Ask");
   await expect(page.locator(".chat-examples button")).toHaveCount(5);
   await page.getByRole("button", { name: "What is the price of SOL?" }).click();
   const log = page.getByRole("log");
-  await expect(log.getByText(/SOL · Rp/)).toBeVisible({ timeout: 12000 });
-  await log.getByRole("button", { name: "GT score" }).click();
-  await expect(log.getByText(/Wrapped SOL · GT Score/)).toBeVisible({
-    timeout: 12000,
-  });
+  await expect(log.getByText("SOL is near its weekly low.")).toBeVisible();
+  await expect(log.locator(".chat-result")).toContainText("Solana");
+  await expect(
+    log.getByRole("button", { name: "Full analysis" }),
+  ).toBeVisible();
   const composer = page.getByRole("textbox", { name: "Message conSOLe" });
-  await composer.fill("How did USDC move?");
+  await composer.fill("How did it move this week?");
   await composer.press("Enter");
-  await expect(log.getByText(/USDC · Rp/)).toBeVisible();
-  await expect(page.locator(".chat-turn")).toHaveCount(3);
+  await expect(page.locator(".chat-turn")).toHaveCount(2);
+  await expect(page.locator(".chat-turn").last()).toContainText(
+    "SOL is near its weekly low.",
+  );
+  // The agent reads the whole conversation and the token on screen.
+  expect(sent[1].messages.map((m) => m.role)).toEqual([
+    "user",
+    "assistant",
+    "user",
+  ]);
+  expect(sent[1].messages[1].text).toContain("token SOL (solana)");
+  expect(sent[1].about).toEqual({ coin: "solana" });
+  expect(sent[1]).toMatchObject({ lang: "en", limits: expect.any(Object) });
   await open("Wallet");
   await open("Ask");
-  await expect(page.locator(".chat-turn")).toHaveCount(3);
+  await expect(page.locator(".chat-turn")).toHaveCount(2);
   await page.getByRole("button", { name: "New chat" }).click();
   await expect(page.locator(".chat-turn")).toHaveCount(0);
   await page.getByRole("button", { name: "Show Solana pools" }).click();
-  await expect(log.locator(".chat-result").first()).toBeVisible({
-    timeout: 13000,
-  });
+  await expect(log.locator(".chat-result")).toHaveCount(2);
+  expect(sent[2].messages).toHaveLength(1);
   await open("Wallet");
   await expect(heading("Your wallet")).toBeVisible();
   expect(privateRequests).toEqual([]);
   for (const path of [
     "tx/submit",
     "tx/transfer",
-    "agent/plan",
+    "agent/chat",
     "pools",
     "gifts",
     "swap/quote",
@@ -258,6 +300,16 @@ test("a short phone keeps Indonesian chat follow-ups and the composer above navi
     "Requires live guest preview",
   );
   await page.setViewportSize({ width: 320, height: 568 });
+  const sol = await publicData(page, "topic=coin&id=solana&currency=idr");
+  const { items } = await publicData(page, "topic=pools&mode=balanced");
+  const sent = await stubChat(page, async ({ messages }) =>
+    /pool/i.test(messages.at(-1)!.text)
+      ? {
+          text: "Pool SOL dengan likuiditas terdalam.",
+          pools: items.slice(0, 3),
+        }
+      : { text: "SOL turun minggu ini.", coins: [sol] },
+  );
   await page.goto("/app");
   const tap = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
@@ -266,13 +318,16 @@ test("a short phone keeps Indonesian chat follow-ups and the composer above navi
   await tap("Buka dompet");
   await tap("Tanya");
   await tap("Berapa harga SOL?");
-  await tap("Cari pool");
+  await expect(page.getByText("SOL turun minggu ini.")).toBeVisible();
+  const field = page.getByRole("textbox", { name: "Pesan untuk conSOLe" });
+  await field.fill("Lihat pool-nya");
+  await field.press("Enter");
   const turns = page.locator(".chat-turn");
   await expect(turns).toHaveCount(2);
   await expect(turns.last().locator(".chat-result").first()).toContainText(
-    "Likuiditas",
-    { timeout: 15000 },
+    "likuiditas",
   );
+  expect(sent.map((s) => s.lang)).toEqual(["id", "id"]);
   const log = page.locator(".chat-log");
   expect(
     await log.evaluate((node) => node.scrollWidth <= node.clientWidth),
@@ -320,6 +375,19 @@ test("discovery modes, token brief and DEX research work before sign-in", async 
   const tap = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   const tokens = page.locator(".token-line");
+  const sent = await stubChat(page, async ({ about }) =>
+    about?.pool
+      ? {
+          text: "This pool trades several times its depth each day.",
+          pools: [await publicData(page, "topic=pool&id=" + about.pool)],
+        }
+      : {
+          text: "SOL is near its weekly low.",
+          coins: [
+            await publicData(page, "topic=coin&currency=idr&id=" + about?.coin),
+          ],
+        },
+  );
   await preview(page);
   await expect(page).toHaveTitle("conSOLe");
   const modeButton = page.getByRole("button", { name: /Change mode/ });
@@ -333,7 +401,10 @@ test("discovery modes, token brief and DEX research work before sign-in", async 
     await expect(page.locator(".mode-label")).toHaveText(mode);
   };
   await expect(modeButton).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Tokens" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Tokens" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(page.getByRole("tab", { name: "Pools" })).toBeVisible();
   await expect(tokens).toHaveCount(0);
   await tap("Invest");
@@ -434,18 +505,29 @@ test("discovery modes, token brief and DEX research work before sign-in", async 
   await expect(page.getByRole("link", { name: "Swap" })).toHaveCount(0);
   await tap("Swap");
   await expect(page).toHaveURL("/app");
-  await expect(page.getByRole("heading",{name:"Swap"})).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Swap" })).toBeVisible();
   await page.getByLabel("You pay").fill("2");
-  await expect(page.getByText("Minimum received")).toBeVisible({timeout:12000});
+  await expect(page.getByText("Minimum received")).toBeVisible({
+    timeout: 12000,
+  });
   await expect(page.locator("output")).toHaveText(/^0[.]\d+$/);
   await tap("Reverse pair");
   await expect(page.locator(".swap-token").first()).toHaveText("SOL");
-  await expect(page.getByRole("button",{name:"Confirm and sign"})).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Confirm and sign" }),
+  ).toHaveCount(0);
   await expect(page.locator('a[href*="jup.ag"]')).toHaveCount(0);
   await tap("Back");
-  await expect(page.getByRole("heading",{name:"Solana",exact:true})).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Solana", exact: true }),
+  ).toBeVisible();
   await tap("Ask conSOLe");
   await tap("Full analysis");
+  expect(sent[0].about?.pool).toBeTruthy();
+  expect(sent.at(-1)).toMatchObject({
+    about: { coin: "solana" },
+    messages: expect.arrayContaining([{ role: "user", text: "Analyze SOL" }]),
+  });
   await expect(page.getByRole("meter", { name: "GT Score" })).toBeVisible({
     timeout: 10000,
   });
@@ -773,11 +855,15 @@ test("app navigation, token rims and currency sheets use the monochrome default"
   });
 });
 
-test("Ask drafts a pool, a SOL payment and an adjustable allocation without private calls", async ({
+test("the live Ask agent drafts a pool, a SOL payment and an allocation without private calls", async ({
   page,
   request,
 }) => {
   test.skip(process.env.LOCAL_GUEST_ACCESS !== "1", "Local preview");
+  const health = await (await request.get("/api/health")).json();
+  test.skip(!health.agentConfigured, "Needs an AI model");
+  // Every reply comes from the model, so check structure, not wording.
+  test.setTimeout(240000);
   const privateRequests: string[] = [];
   page.on("request", (r) => {
     const path = new URL(r.url()).pathname;
@@ -787,25 +873,30 @@ test("Ask drafts a pool, a SOL payment and an adjustable allocation without priv
   await page.setViewportSize({ width: 390, height: 844 });
   const tap = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
+  const last = page.locator(".chat-turn").last();
+  const answered = () =>
+    expect(last.locator("p[role=status]")).toHaveCount(0, { timeout: 60000 });
   const say = async (text: string) => {
     const field = page.getByRole("textbox", { name: "Message conSOLe" });
     await field.fill(text);
     await field.press("Enter");
+    await expect(last.locator(".chat-user")).toHaveText(text);
+    await answered();
   };
+  const draft = last.locator('.action-preview[data-transaction="true"]');
   await preview(page);
   await tap("Patungan");
   await page.getByRole("button", { name: /Create with Ask/ }).click();
-  await expect(page.getByRole("log")).toContainText("How much?");
-  await say("$100");
-  await tap("3 months · Invite @abian");
-  const last = page.locator(".chat-turn").last();
-  await expect(last).toContainText("Create Patungan");
-  await expect(last).toContainText("@abian");
-  await expect(last).toContainText("My wallet");
-  await expect(last).toContainText("USDC");
+  await answered();
+  await expect(last.locator(".chat-response p").first()).not.toBeEmpty();
+  await say("Bali trip, $100 goal, closes in 3 months, payout to my wallet");
+  await expect(draft).toContainText("Create Patungan");
+  await expect(draft).toContainText("My wallet");
+  await expect(draft).toContainText("USDC");
   await tap("New chat");
   await tap("Send $2 to @abian");
-  await expect(last).toContainText(/0\.\d+ SOL/);
+  await answered();
+  await expect(draft).toContainText(/0\.\d+ SOL/);
   expect(
     await last
       .locator(".attribution a")
@@ -815,10 +906,11 @@ test("Ask drafts a pool, a SOL payment and an adjustable allocation without priv
   await expect(page.locator(".composer textarea")).toHaveValue(
     "Send $2 to @abian",
   );
+  await tap("New chat");
   await say("Send $2");
-  await expect(last).toContainText("Who should receive");
+  await expect(draft).toHaveCount(0);
   await say("@abian");
-  await expect(last).toContainText("They receive");
+  await expect(draft).toContainText("They receive");
   await expect(last.locator(".chat-user")).toHaveCSS(
     "color",
     "rgb(255, 255, 255)",
@@ -835,7 +927,7 @@ test("Ask drafts a pool, a SOL payment and an adjustable allocation without priv
     "background-color",
     "rgb(255, 255, 255)",
   );
-  await expect(last).toContainText("0.000005 SOL");
+  await expect(draft).toContainText("0.000005 SOL");
   await last.getByRole("button", { name: "Fee details", exact: true }).click();
   await expect(last).toContainText("Priority fees and account rent");
   await last.getByText("Edit limits", { exact: true }).click();
@@ -849,15 +941,18 @@ test("Ask drafts a pool, a SOL payment and an adjustable allocation without priv
   );
   await tap("New chat");
   await tap("Allocate $100 conservatively");
-  await expect(last).toContainText("$80.00");
-  await tap("90% USDC");
-  await expect(last).toContainText("$90.00");
+  await answered();
+  await expect(draft.locator(".allocation-track")).toBeVisible();
+  await expect(draft).toContainText(/USDC · \d+%/);
+  await say("90% USDC");
+  await expect(draft).toContainText("$90.00");
   await tap("Settings");
   await page.getByText("Ask spending limits", { exact: true }).click();
   await page.getByLabel(/Per action/).fill("1");
   await tap("Save limits");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await tap("Back");
+  await tap("New chat");
   await say("Send $2 to @abian");
   await expect(last).toContainText("Above your Ask limit");
   await expect(

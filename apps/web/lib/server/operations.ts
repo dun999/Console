@@ -3,23 +3,23 @@ import { VersionedTransaction } from "@solana/web3.js";
 import { z } from "zod";
 import bs58 from "bs58";
 import { displayUnits, type Completed, type Review } from "@arunika/shared";
-import { jupiter, session } from "./jupiter";
+import { jupiter } from "./jupiter";
+import { send, settle, type Fill } from "./router";
 import { rpc, inspect } from "./chain";
 import { one, db, sql } from "./db";
 import type { Member } from "./auth";
+import type { Cashflow } from "./diary";
 import { reservePlan } from "./spending";
 import { Problem } from "./errors";
 type Details = Omit<Review, "id" | "fee" | "transaction"> & {
   kind: string;
+  cashflow?: Cashflow;
+  payoutAddress?: string;
   swapId?: string;
+  fill?: Fill;
   outputMint?: string;
-  secondStep?: boolean;
   stock?: boolean;
-  order?: Record<string, unknown>;
-  cancel?: string;
-  requestId?: string;
   plan?: string;
-  follow?: boolean;
   pool?: string;
   create?: {
     title: string;
@@ -80,7 +80,7 @@ export async function refresh(m: Member, body: unknown) {
     );
   const d = op.details;
   // Jupiter builds and tracks its own transactions, so they cannot be rebuilt here.
-  if (d.swapId || d.order || d.cancel) return { transaction };
+  if (d.swapId) return { transaction };
   const tx = VersionedTransaction.deserialize(
     Buffer.from(transaction, "base64"),
   );
@@ -105,48 +105,19 @@ const execution = z.object({
   totalInputAmount: z.string(),
   totalOutputAmount: z.string(),
 });
-const confirmed = z.object({
-  id: z.string(),
-  txSignature: z.string(),
-  depositConfirmed: z.boolean().optional(),
-});
 type Receipt = Completed & {
   totalInputAmount?: string;
   totalOutputAmount?: string;
 };
-async function broadcast(
-  m: Member,
-  d: Details,
-  signed: string,
-): Promise<Receipt> {
+async function broadcast(d: Details, signed: string): Promise<Receipt> {
   if (d.swapId) {
     return jupiter("swap/v2/execute", execution, {
       signedTransaction: signed,
       requestId: d.swapId,
     });
   }
-  if (d.order || d.cancel) {
-    const token = await session(m.id);
-    const path = d.cancel
-      ? "confirm-cancel/" + encodeURIComponent(d.cancel)
-      : "";
-    const body = d.cancel
-      ? { signedTransaction: signed, cancelRequestId: d.requestId }
-      : { ...d.order, depositSignedTx: signed };
-    const order = await jupiter(
-      "trigger/v2/orders/price" + (path ? "/" + path : ""),
-      confirmed,
-      body,
-      token,
-    );
-    if (order.depositConfirmed === false)
-      throw new Problem("Deposit pending. Check Orders before retrying.", 409);
-    return { signature: order.txSignature, orderId: order.id };
-  }
-  const signature = await rpc().sendRawTransaction(
-    Buffer.from(signed, "base64"),
-    { maxRetries: 2 },
-  );
+  if (d.fill) return settle(signed, d.fill);
+  const signature = await send(Buffer.from(signed, "base64"));
   const result = await rpc().confirmTransaction(signature, "confirmed");
   if (result.value.err)
     throw new Problem("The transaction failed on Solana.", 409);
@@ -200,19 +171,39 @@ export async function submit(m: Member, body: unknown) {
         "Expired or already submitted. Check activity before retrying.",
         409,
       );
-    if (d.plan) await reservePlan(tx, m.id, d.plan, d.secondStep);
+    if (d.plan) await reservePlan(tx, m.id, d.plan);
   });
-  const result = await broadcast(m, d, signed);
-  result.more = d.follow;
+  const result = await broadcast(d, signed);
   await db().transaction(async (t) => {
     const sig = result.signature;
     await t.execute(
       sql`update operations set status='confirmed',signature=${sig},result=${JSON.stringify(result)}::jsonb where id=${id}`,
     );
+    // Anyone can release a funded pool. Only its recipient has income.
+    const ownFlow =
+      d.payoutAddress && d.payoutAddress !== m.address ? undefined : d.cashflow;
     await t.execute(
-      sql`insert into activity(owner,signature,kind,description,counterparty) values(${m.id},${sig},${d.kind},${d.summary},${d.recipient?.address ?? null}) on conflict do nothing`,
+      sql`insert into activity(owner,signature,kind,description,counterparty,cashflow) values(${m.id},${sig},${d.kind},${d.summary},${d.recipient?.address ?? null},${JSON.stringify(ownFlow) ?? null}::jsonb) on conflict do nothing`,
     );
+    if (d.payoutAddress && d.payoutAddress !== m.address) {
+      await t.execute(
+        sql`insert into activity(owner,signature,kind,description,cashflow) select id,${sig},'payout',${d.summary},${JSON.stringify(d.cashflow) ?? null}::jsonb from members where address=${d.payoutAddress} on conflict do nothing`,
+      );
+    }
     if (d.recipient && ["gift", "send"].includes(d.kind)) {
+      const received = d.cashflow && {
+        ...d.cashflow,
+        category: d.kind === "gift" ? "giftReceived" : "receive",
+      };
+      // The recipient reveals a gift from Notifications before seeing what it is.
+      const wrapped =
+        d.kind === "gift"
+          ? JSON.stringify({
+              from: m.handle,
+              summary: d.summary,
+              note: d.note || null,
+            })
+          : null;
       const description =
         (d.kind === "gift" ? "Gift from @" : "Received from @") +
         m.handle +
@@ -220,7 +211,7 @@ export async function submit(m: Member, body: unknown) {
         d.summary +
         (d.note ? " · " + d.note : "");
       await t.execute(
-        sql`insert into activity(owner,signature,kind,description,counterparty) select id,${sig},'receive',${description},${m.address} from members where address=${d.recipient.address} on conflict do nothing`,
+        sql`insert into activity(owner,signature,kind,description,counterparty,cashflow,gift) select id,${sig},'receive',${description},${m.address},${JSON.stringify(received) ?? null}::jsonb,${wrapped}::jsonb from members where address=${d.recipient.address} on conflict do nothing`,
       );
     }
     if (d.create) {
@@ -234,17 +225,7 @@ export async function submit(m: Member, body: unknown) {
         sql`insert into contributors values(${d.pool},${m.address}) on conflict do nothing`,
       );
     if (d.plan)
-      await t.execute(
-        sql`update plans set status=${d.follow ? "filled" : "done"} where id=${d.plan}`,
-      );
-    if (d.cancel)
-      await t.execute(
-        sql`update orders set state='cancelled' where id=${d.cancel} and owner=${m.id}`,
-      );
-    else if (result.orderId)
-      await t.execute(
-        sql`insert into orders values(${result.orderId},${m.id},${d.summary},'open',now()) on conflict do nothing`,
-      );
+      await t.execute(sql`update plans set status='done' where id=${d.plan}`);
   });
   return result;
 }

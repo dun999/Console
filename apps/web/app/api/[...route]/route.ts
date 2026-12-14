@@ -12,23 +12,20 @@ import {
 } from "@/lib/server/auth";
 import { Problem } from "@/lib/server/errors";
 import { limit, rows, sql } from "@/lib/server/db";
-import { contacts, recipient } from "@/lib/server/contacts";
+import { contacts, recipient, giftRecipient } from "@/lib/server/contacts";
 import { portfolio, markets, chart } from "@/lib/server/assets";
 import { prices } from "@/lib/server/price";
 import { submit, refresh } from "@/lib/server/operations";
+import { activity, gift, reveal } from "@/lib/server/gifts";
 import { prepareSwap } from "@/lib/server/swap";
 import { positions } from "@/lib/server/positions";
 import { transfer, swap } from "@/lib/server/trade";
 import { pools, detail, create, poolAction } from "@/lib/server/pools";
-import {
-  plan,
-  step,
-  cancel,
-  dismiss,
-  agentConfigured,
-} from "@/lib/server/agent";
-import { orders, challenge, verify } from "@/lib/server/jupiter";
+import { step, dismiss } from "@/lib/server/agent";
+import { chat, agentConfigured } from "@/lib/server/chat";
+import { devnetRouter } from "@/lib/server/router";
 import { settings, setLimits } from "@/lib/server/spending";
+import { readDiary } from "@/lib/server/diary";
 import { rpc } from "@/lib/server/chain";
 export const maxDuration = 60;
 async function health() {
@@ -47,23 +44,19 @@ async function health() {
     privy: !!(
       process.env.NEXT_PUBLIC_PRIVY_APP_ID && process.env.PRIVY_APP_SECRET
     ),
-    jupiterConfigured: !!process.env.JUPITER_API_KEY,
+    swapRouter: (await devnetRouter().catch(() => false))
+      ? "devnet"
+      : "jupiter",
     agentConfigured: agentConfigured(),
   };
 }
+// Scheduled cleanup of expired rate-limit buckets and cached prices.
 async function reconcile() {
-  const members = await rows<{ owner: string }>(
-    sql`select distinct owner from orders where state not in ('filled','cancelled','expired') limit 100`,
-  );
-  const results = await Promise.allSettled(members.map((m) => orders(m.owner)));
   await rows(
     sql`delete from limits where bucket < ${Math.floor(Date.now() / 60000) - 5}`,
   );
   await rows(sql`delete from prices where expires<now()`);
-  return {
-    synced: results.filter((r) => r.status === "fulfilled").length,
-    errors: results.filter((r) => r.status === "rejected").length,
-  };
+  return { ok: true };
 }
 async function run(req: NextRequest, path: string) {
   const method = req.method;
@@ -111,7 +104,9 @@ async function run(req: NextRequest, path: string) {
     case "GET portfolio":
       return portfolio(m);
     case "GET resolve":
-      return recipient(m, query("q"));
+      return query("gift")
+        ? giftRecipient(m, query("q"))
+        : recipient(m, query("q"));
     case "GET contacts":
     case "POST contacts":
     case "PATCH contacts":
@@ -150,22 +145,16 @@ async function run(req: NextRequest, path: string) {
       return settings(m.id);
     case "PATCH agent/limits":
       return setLimits(m.id, body);
-    case "POST agent/plan":
-      return plan(m, body);
+    case "POST agent/chat":
+      return chat(m, body);
     case "POST agent/dismiss":
       return dismiss(m, z.object({ id: z.uuid() }).parse(body).id);
     case "POST agent/execute-step":
       return step(m, z.object({ id: z.uuid() }).parse(body).id);
-    case "POST jupiter/auth/challenge":
-      return challenge(m);
-    case "POST jupiter/auth/verify":
-      return verify(m, body);
-    case "GET orders":
-      return orders(m.id);
+    case "GET diary":
+      return readDiary(m.id, query("month"), m.currency);
     case "GET activity":
-      return rows(
-        sql`select signature,kind,description,counterparty,created from activity where owner=${m.id} order by created desc limit 100`,
-      );
+      return activity(m);
   }
   const [part, id, action] = path.split("/");
   if (part === "pools" && id)
@@ -174,10 +163,11 @@ async function run(req: NextRequest, path: string) {
       : method === "POST"
         ? poolAction(m, id, action, body)
         : undefined;
+  if (part === "gifts" && id && method === "GET" && !action) return gift(m, id);
+  if (part === "gifts" && id && method === "POST" && action === "reveal")
+    return reveal(m, id);
   if (part === "assets" && action === "chart" && method === "GET")
     return chart(id, query("days"), m.currency);
-  if (part === "orders" && action === "cancel" && method === "POST")
-    return cancel(m, id);
   throw new Problem("Unknown endpoint.", 404);
 }
 async function handle(

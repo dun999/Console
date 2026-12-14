@@ -1,7 +1,7 @@
 "use client";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import useSWR from "swr";
-import { ChevronRight, Coins, Layers } from "lucide-react";
+import { ChartPie, ChevronRight, Coins, Layers } from "lucide-react";
 import { money, type Portfolio } from "@arunika/shared";
 import type { Positions } from "@/lib/server/positions";
 import { Attribution, useText } from "./Common";
@@ -258,6 +258,15 @@ export function PortfolioSections({
         </section>
       )}
       {actions}
+      {(!guest || !owner) && (
+        <Go to="diary" className="spread diary-link">
+          <span className="inline">
+            <ChartPie size={20} />
+            {t("Financial diary", "Catatan keuangan")}
+          </span>
+          <ChevronRight size={18} />
+        </Go>
+      )}
       <div className="spread portfolio-header">
         <div role="tablist" aria-label={t("Portfolio", "Portofolio")}>
           {(["tokens", "pools"] as const).map((value) => (

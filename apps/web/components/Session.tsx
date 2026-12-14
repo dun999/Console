@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useState, useRef } from "react";
 import useSWR from "swr";
+import { approvalGuard } from "@/lib/call-lock";
 import { useText } from "./Common";
 import type { Me, Review, Completed, Mode } from "@arunika/shared";
 export type RequestFn = <T>(
@@ -13,7 +14,6 @@ export type Connection = {
   logout: () => Promise<void>;
   address: string;
   sign: (tx: string) => Promise<string>;
-  authorize: () => Promise<void>;
 };
 type MemberSession = Connection & {
   guest?: false;
@@ -95,6 +95,7 @@ export function Status({
 }
 export function useTransaction(onConfirmed?: (receipt: Completed) => void) {
   const session = useSession();
+  const t = useText();
   const [review, setReview] = useState<Review>();
   const [receipt, setReceipt] = useState<Completed>();
   const action = useAction();
@@ -104,12 +105,23 @@ export function useTransaction(onConfirmed?: (receipt: Completed) => void) {
   function sign() {
     if (!review) return;
     action.run(async () => {
+      const check = approvalGuard(
+        t(
+          "Approval interrupted. Review and try again.",
+          "Persetujuan terhenti. Periksa dan coba lagi.",
+        ),
+      );
       // Start the submit window when the wallet prompt opens, not when the review appeared.
       const { transaction } = await session.api<{ transaction: string }>(
         "tx/refresh",
         { id: review.id, transaction: review.transaction },
       );
+      // Refresh also updates the server digest. Keep the review retryable
+      // if call protection discards the signature.
+      setReview({ ...review, transaction });
+      check();
       const signed = await session.sign(transaction);
+      check();
       const result = await session.api<Completed>("tx/submit", {
         id: review.id,
         signed,

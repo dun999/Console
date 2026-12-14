@@ -1,0 +1,57 @@
+.call-lock {
+  margin: auto;
+  width: min(352px, calc(100% - 32px));
+  background: white;
+  color: var(--ink);
+  padding: 28px 22px 22px;
+  border-radius: 26px;
+  text-align: center;
+}
+.call-lock::backdrop {
+  background: #111115;
+}
+.lock-mark {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #fff0e8;
+  color: #bc3f0a;
+  margin: 0 auto 18px;
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1;
+}
+.call-lock h2 {
+  font-family: inherit;
+  text-transform: none;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.call-lock p {
+  font-size: 15px;
+  color: #51535b;
+  margin: 10px 0 24px;
+  line-height: 1.55;
+}
+.lock-time {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  background: #f4f5f6;
+  padding: 15px;
+  border-radius: 16px;
+}
+.lock-shortcut {
+  text-align: left;
+}
+.lock-shortcut > :last-child {
+  color: var(--accent);
+  text-align: right;
+}

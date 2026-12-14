@@ -68,10 +68,11 @@ export function Swap({ id }: { id: string }) {
       <Status error={t("Pair unavailable.", "Pasangan tidak tersedia.")} />
     );
   const mint = item.contract.address;
+  // On devnet the app's USDC is a test mint, not the listed mainnet contract.
   const asset =
     mint === sol
       ? bases.SOL
-      : mint === usdc
+      : mint === usdc || item.id === "usd-coin"
         ? bases.USDC
         : { mint, symbol: item.symbol, image: item.image };
   return <SwapForm key={mint} asset={asset} />;
@@ -237,13 +238,13 @@ function SwapForm({ asset }: { asset: Token }) {
             </div>
             <div>
               <dt>{t("Route", "Rute")}</dt>
-              <dd>{data.venues.join(" · ") || "Jupiter"}</dd>
+              <dd>{data.venues.join(" · ") || "—"}</dd>
             </div>
           </dl>
           <p className="note">
             {t(
-              "Jupiter estimate · Final rate and network fee at review.",
-              "Estimasi Jupiter · Harga akhir dan biaya jaringan saat peninjauan.",
+              "Live quote · Final rate and network fee at review.",
+              "Harga terkini · Harga akhir dan biaya jaringan saat peninjauan.",
             )}
           </p>
         </>

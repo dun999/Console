@@ -13,14 +13,12 @@ import { useText, Attribution } from "./Common";
 const baseFee = displayUnits(5000n, 9).toFixed() + " SOL";
 export function ActionPreview({
   preview: p,
-  request,
   active,
   edit,
   send,
   actions,
 }: {
   preview: AgentPreview;
-  request: string;
   actions: ReactNode;
   active: boolean;
   edit: () => void;
@@ -83,12 +81,7 @@ export function ActionPreview({
               type="button"
               aria-pressed={p.stable === n}
               onClick={() => {
-                if (p.stable === n) return;
-                const base = request
-                  .replace(/\d+\s*%\s*(USDC|SOL)\b/gi, " ")
-                  .replace(/\b(and|dan)\b\s*$/i, "")
-                  .trim();
-                send(base + " " + n + "% USDC");
+                if (p.stable !== n) send(n + "% USDC");
               }}
             >
               {n}% USDC
@@ -132,21 +125,6 @@ export function ActionPreview({
       {active && (
         <div className="follow-ups">
           {!p.limits && <Go to="settings">{t("Settings", "Pengaturan")}</Go>}
-          {session.guest && allocation && p.rows[0]?.[0] === "USDC" && (
-            <button
-              type="button"
-              onClick={() =>
-                send(
-                  t(
-                    "Allocate $100 conservatively",
-                    "Alokasikan $100 konservatif",
-                  ),
-                )
-              }
-            >
-              {t("Try $100", "Coba $100")}
-            </button>
-          )}
         </div>
       )}
       {active && actions}

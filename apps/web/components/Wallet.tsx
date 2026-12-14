@@ -1,3 +1,4 @@
+import { LockShortcut } from "./CallLock";
 import { ThemePicker } from "./Theme";
 import { AskLimits } from "./AskLimits";
 import { Go, useNavigation } from "./Navigation";
@@ -22,8 +23,8 @@ import { Pocket } from "./Pocket";
 
 import { QRCodeSVG } from "qrcode.react";
 import { useRef, useState } from "react";
-import { short, type Activity, type Contact } from "@arunika/shared";
-import { useText, Attribution } from "./Common";
+import { short, type Contact } from "@arunika/shared";
+import { useText } from "./Common";
 import { useSession, useRead, Status, useAction } from "./Session";
 function WalletActions() {
   const t = useText();
@@ -345,6 +346,7 @@ export function Preferences({
             }}
           />
         </div>
+        <LockShortcut />
         <AskLimits />
       </div>
       {me.region && (
@@ -462,62 +464,6 @@ export function Contacts({ address = "" }: { address?: string }) {
           </div>
         </div>
       ))}
-    </>
-  );
-}
-export function ActivityFeed() {
-  const t = useText(),
-    list = useRead<Activity[]>("activity", 30000);
-  const { guest } = useSession();
-  const contacts = useRead<Contact[]>(guest ? null : "contacts");
-  const saved = new Set(contacts.data?.map((c) => c.address));
-  if (guest)
-    return (
-      <section className="center form">
-        <h1>{t("Activity", "Aktivitas")}</h1>
-        <p>
-          {t(
-            "Your transfers, gifts and trades will appear here once you connect a wallet.",
-            "Transfer, hadiah, dan transaksi akan muncul di sini setelah dompet terhubung.",
-          )}
-        </p>
-        <Go className="button" to="invest">
-          {t("Browse markets", "Lihat pasar")}
-        </Go>
-      </section>
-    );
-  if (!list.data) return <Status error={list.error} retry={list.mutate} />;
-  return (
-    <>
-      <h1>{t("Activity", "Aktivitas")}</h1>
-      {!list.data.length && (
-        <p>{t("No transactions yet.", "Belum ada transaksi.")}</p>
-      )}
-      {list.data.map((a) => (
-        <div className="spread row" key={a.signature}>
-          <div>
-            {a.description}
-            <small>
-              {new Date(a.created).toLocaleString()} · {a.kind}
-            </small>
-            {a.counterparty && contacts.data && !saved.has(a.counterparty) && (
-              <Go to={{ page: "contacts", address: a.counterparty }}>
-                {t("Save contact", "Simpan kontak")}
-              </Go>
-            )}
-          </div>
-          <a
-            className="inline"
-            href={"https://explorer.solana.com/tx/" + a.signature}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {short(a.signature)}
-            <ArrowUpRight size={16} />
-          </a>
-        </div>
-      ))}
-      {list.data.length > 0 && <Attribution />}
     </>
   );
 }

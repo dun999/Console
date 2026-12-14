@@ -8,7 +8,9 @@ import {
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { expect, it, vi } from "vitest";
 import { sol, type Price } from "@arunika/shared";
-import { plan, step, dismiss } from "../lib/server/agent";
+import { step, dismiss } from "../lib/server/agent";
+import { planWallet } from "../lib/server/wallet-plan";
+import { deadline } from "../lib/wallet-intent";
 import * as prices from "../lib/server/price";
 import * as chain from "../lib/server/chain";
 import { one, rows, sql } from "../lib/server/db";
@@ -71,7 +73,17 @@ it.skipIf(!url)(
       sql`insert into members(id,handle,address) values (${m.id},${m.handle},${m.address}),(${peer.id},${peer.handle},${peer.address})`,
     );
     try {
-      const payment = await plan(m, { text: "Send $2 to " + dest });
+      const payment = await planWallet(
+        m,
+        {
+          kind: "send",
+          to: dest,
+          asset: "solana",
+          amount: "2",
+          currency: "usd",
+        },
+        false,
+      );
       const id = payment.plan!.id;
       await expect(step(peer, id)).rejects.toThrow("unavailable");
       await expect(dismiss(peer, id)).rejects.toThrow();
@@ -90,9 +102,19 @@ it.skipIf(!url)(
       await expect(step(m, id)).rejects.toThrow("per-transaction");
       await dismiss(m, id);
       await expect(step(m, id)).rejects.toThrow("unavailable");
-      const goal = await plan(m, {
-        text: "Create a $100 Patungan for three months and invite " + dest,
-      });
+      const goal = await planWallet(
+        m,
+        {
+          kind: "create",
+          title: "Trip",
+          amount: "100",
+          currency: "usd",
+          deadline: deadline({ months: 3 }, Date.now())!,
+          invites: [peer.handle],
+          recipient: "",
+        },
+        false,
+      );
       const pool = await step(m, goal.plan!.id);
       expect(pool.note).toContain(dest);
       const saved = await one<{

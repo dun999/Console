@@ -155,7 +155,11 @@ export function Send({
         tx.run(async () => {
           if (!to) {
             setTo(
-              await api<Recipient>("resolve?q=" + encodeURIComponent(query)),
+              await api<Recipient>(
+                "resolve?q=" +
+                  encodeURIComponent(query) +
+                  (gift ? "&gift=1" : ""),
+              ),
             );
             return;
           }
@@ -217,22 +221,38 @@ export function Send({
             {t("Recipient", "Penerima")}
             <input
               required
-              placeholder="@handle, .sol, address"
+              placeholder={gift ? "@handle" : "@handle, .sol, address"}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
+          {gift && (
+            <small>
+              {t(
+                "Gifts go to conSOLe members by @handle. They reveal it from their notifications.",
+                "Hadiah hanya untuk @nama anggota conSOLe. Penerima membukanya dari notifikasi.",
+              )}
+            </small>
+          )}
           {contacts.data
-            ?.filter((c) => c.label.toLowerCase().includes(query.toLowerCase()))
+            ?.filter(
+              (c) =>
+                (!gift || c.handle) &&
+                c.label.toLowerCase().includes(query.toLowerCase()),
+            )
             .map((c) => (
               <button
                 className="spread"
                 type="button"
                 key={c.address}
-                onClick={() => setQuery(c.address)}
+                onClick={() =>
+                  setQuery(gift && c.handle ? "@" + c.handle : c.address)
+                }
               >
                 {c.label}
-                <small>{short(c.address)}</small>
+                <small>
+                  {gift && c.handle ? "@" + c.handle : short(c.address)}
+                </small>
               </button>
             ))}
         </>

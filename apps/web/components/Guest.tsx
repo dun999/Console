@@ -71,7 +71,6 @@ export function GuestSession({
         },
         api: unavailable,
         sign: unavailable,
-        authorize: unavailable,
         refresh: unavailable,
         savePreview(handle, mode) {
           const next = { handle, mode };

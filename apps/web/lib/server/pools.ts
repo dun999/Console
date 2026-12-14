@@ -25,6 +25,8 @@ import { one, rows, sql } from "./db";
 import { Problem, requireEnv } from "./errors";
 import { recipient } from "./contacts";
 import { currentPrice } from "./price";
+import Decimal from "decimal.js";
+import { valuation } from "./diary";
 import { prepare } from "./operations";
 import { z } from "zod";
 import { wib } from "../wallet-quote";
@@ -252,6 +254,18 @@ export async function poolAction(
   } else throw new Problem("Unknown action.");
   return prepare(m, await unsigned(m.address, instructions), {
     kind: action,
+    cashflow: amount
+      ? {
+          category:
+            action === "release"
+              ? "payout"
+              : action === "refund"
+                ? "refund"
+                : "contribute",
+          ...valuation(new Decimal(amount), p.price, "idr"),
+        }
+      : undefined,
+    payoutAddress: action === "release" ? p.recipient : undefined,
     plan: planned?.plan,
     title: action + " · " + p.title,
     summary: amount

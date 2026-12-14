@@ -15,7 +15,7 @@ import { solanaAddress } from "./catalog";
 import { balance, mintDetails, readConnection, rpc } from "./chain";
 import { contractDetail } from "./dex";
 import { Problem } from "./errors";
-import { jupiter, transactionSchema } from "./jupiter";
+import { order, supports } from "./router";
 import { prepare } from "./operations";
 import { currentPrice, gecko } from "./price";
 
@@ -27,10 +27,6 @@ const input = z
     amount: amountSchema,
   })
   .strict();
-const positiveUnits = z
-  .string()
-  .regex(/^[1-9]\d{0,19}$/)
-  .refine((n) => BigInt(n) <= 18446744073709551615n);
 const slippageBps = 100;
 const bases = {
   SOL: { mint: sol, symbol: "SOL", id: "solana", decimals: 9 },
@@ -83,10 +79,11 @@ async function reference(asset: Asset) {
   return { usd: candle[4], lastUpdatedAt: candle[0] * 1000 };
 }
 
-async function route(request: unknown, member?: Member) {
+async function swapQuote(request: unknown, member?: Member) {
   const { mint, against, side, amount } = input.parse(request);
   const base = bases[against];
   if (mint === base.mint) throw new Problem("Choose two different tokens.");
+  await supports(mint);
   const asset = await resolveAsset(mint, !!member);
   const [pay, receive] = side === "buy" ? [base, asset] : [asset, base];
   let raw: bigint;
@@ -103,74 +100,47 @@ async function route(request: unknown, member?: Member) {
   )
     throw new Problem("Insufficient " + pay.symbol + " balance.", 422);
 
-  const params = new URLSearchParams({
+  const route = await order({
     inputMint: pay.mint,
     outputMint: receive.mint,
-    amount: String(raw),
-    slippageBps: String(slippageBps),
+    amount: raw,
+    taker: member?.address,
+    slippageBps,
   });
-  if (member) params.set("taker", member.address);
-  const order = await jupiter(
-    "swap/v2/order?" + params,
-    z.object({
-      inputMint: z.literal(pay.mint),
-      outputMint: z.literal(receive.mint),
-      inAmount: z.literal(String(raw)),
-      outAmount: positiveUnits,
-      swapMode: z.literal("ExactIn"),
-      slippageBps: z.number().int().min(0).max(slippageBps),
-      otherAmountThreshold: positiveUnits,
-      feeBps: z.number().nonnegative().nullish(),
-      routePlan: z.array(
-        z.object({
-          swapInfo: z.object({ label: z.string().max(80).nullish() }),
-        }),
-      ),
-      transaction: z.string().nullish(),
-      requestId: z.string().nullish(),
-      taker: z.string().nullish(),
-    }),
-  );
-  const minimum = BigInt(order.otherAmountThreshold);
-  const out = BigInt(order.outAmount);
-  if (
-    minimum > out ||
-    minimum < (out * BigInt(10000 - order.slippageBps)) / 10000n
-  )
-    throw new Problem("Route exceeds the slippage limit.", 409);
-  const output = displayUnits(out, receive.decimals);
+  const output = displayUnits(route.outAmount, receive.decimals);
   const quote = {
     output: output.toFixed(),
-    minimum: displayUnits(minimum, receive.decimals).toFixed(),
+    minimum: displayUnits(route.minimum, receive.decimals).toFixed(),
     rate: output.div(new Decimal(amount)).toSignificantDigits(7).toFixed(),
-    feeBps: order.feeBps ?? null,
-    slippageBps: order.slippageBps,
-    venues: [
-      ...new Set(order.routePlan.flatMap((r) => r.swapInfo.label || [])),
-    ],
+    feeBps: route.feeBps,
+    slippageBps: route.slippageBps,
+    venues: route.venues,
   };
-  return { order, quote, pay, receive, amount, asset };
+  return { route, quote, pay, receive, amount, asset };
 }
 
 export async function previewSwap(request: unknown) {
   // Never pass a taker or expose a serialized order through the public endpoint.
-  return (await route(request)).quote;
+  return (await swapQuote(request)).quote;
 }
 export type SwapPreview = Awaited<ReturnType<typeof previewSwap>>;
 
 export async function prepareSwap(member: Member, request: unknown) {
-  const { order, quote, pay, receive, amount, asset } = await route(
-    request,
-    member,
-  );
-  if (order.taker !== member.address || !order.transaction)
+  const {
+    route,
+    quote: q,
+    pay,
+    receive,
+    amount,
+    asset,
+  } = await swapQuote(request, member);
+  if (!route.transaction)
     throw new Problem("No executable route. Check funds and try again.", 409);
-  const { transaction, requestId } = transactionSchema.parse(order);
   const [a, b] = await Promise.all([reference(pay), reference(receive)]);
   if (
     !checkPrice(
       amount,
-      quote.output,
+      q.output,
       b.usd / a.usd,
       Number(process.env.PRICE_GUARD_BPS || 200),
     )
@@ -180,21 +150,19 @@ export async function prepareSwap(member: Member, request: unknown) {
       409,
     );
   const fee =
-    quote.feeBps == null
-      ? "Fee unavailable"
-      : quote.feeBps / 100 + "% swap fee";
-  return prepare(member, transaction, {
+    q.feeBps == null ? "Fee unavailable" : q.feeBps / 100 + "% swap fee";
+  return prepare(member, route.transaction, {
     kind: "swap",
     title: "Review swap",
     summary:
-      amount + " " + pay.symbol + " → ≈ " + quote.output + " " + receive.symbol,
+      amount + " " + pay.symbol + " → ≈ " + q.output + " " + receive.symbol,
     note:
       "Minimum " +
-      quote.minimum +
+      q.minimum +
       " " +
       receive.symbol +
       " · " +
-      quote.slippageBps / 100 +
+      q.slippageBps / 100 +
       "% slippage · " +
       fee,
     warning:
@@ -203,6 +171,7 @@ export async function prepareSwap(member: Member, request: unknown) {
         : "Verify " + asset.symbol + " mint · " + asset.mint,
     at: Math.min(a.lastUpdatedAt, b.lastUpdatedAt),
     outputMint: receive.mint,
-    swapId: requestId,
+    swapId: route.swapId,
+    fill: route.fill,
   });
 }

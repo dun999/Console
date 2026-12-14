@@ -13,86 +13,62 @@ import {
   Settings,
   ArrowUpRight,
   ChevronRight,
-  ListOrdered,
   SquarePen,
 } from "lucide-react";
+import type { AgentPreview } from "@arunika/shared";
 import { compact, PairLogo, percent } from "./MarketParts";
 import { formatPrice, type Token, type DexPool } from "@/lib/explore";
-import { type Order, money } from "@arunika/shared";
 import { useText, Attribution } from "./Common";
-import { useTransaction, useSession, Status, useRead } from "./Session";
+import { useTransaction, useSession, Status } from "./Session";
 import { ReviewScreen } from "./Review";
 import { ActionPreview } from "./ActionPreview";
 import { Mark } from "./Pocket";
 import { useConversation, type Reply } from "./Conversation";
 
-function TokenAnswer({ item, detail }: { item: Token; detail: boolean }) {
+function TokenCard({ item, single }: { item: Token; single: boolean }) {
   const t = useText();
   return (
     <div className="chat-result">
       <Go className="spread" to={{ page: "analysis", id: item.id }}>
         <span className="inline">
           <Badge url={item.image} ticker={item.symbol} />
-          {item.symbol} · {formatPrice(item.price, item.currency)}
+          <span className="chat-name">
+            {item.name}
+            <small>{item.symbol}</small>
+          </span>
         </span>
-        <ChevronRight size={16} />
+        <span className="chat-figure">
+          {formatPrice(item.price, item.currency)}
+          <small>{percent(item.change)} 24h</small>
+        </span>
       </Go>
-      {detail && (
-        <>
-          {item.change !== null && (
-            <p>
-              {t("24h change", "Perubahan 24 jam")}{" "}
-              <strong>{percent(item.change)}</strong>
-              {item.weekly !== null && (
-                <>
-                  {" "}
-                  · 7D <strong>{percent(item.weekly)}</strong>
-                </>
-              )}
-            </p>
-          )}
-          {item.volume !== null && (
-            <p>
-              {t(
-                "Trading volume over 24h was ",
-                "Volume transaksi 24 jam mencapai ",
-              )}
-              {compact(item.volume, item.currency)}.
-            </p>
-          )}
-          <Go
-            className="inline chat-link"
-            to={{ page: "analysis", id: item.id }}
-          >
-            {t("Full analysis", "Analisis lengkap")}
-            <ChevronRight size={16} />
-          </Go>
-        </>
+      {single && (
+        <Go className="inline chat-link" to={{ page: "analysis", id: item.id }}>
+          {t("Full analysis", "Analisis lengkap")}
+          <ChevronRight size={16} />
+        </Go>
       )}
     </div>
   );
 }
-function PoolAnswer({ item, detail }: { item: DexPool; detail: boolean }) {
+function PoolCard({ item, single }: { item: DexPool; single: boolean }) {
   const t = useText();
   return (
     <div className="chat-result">
       <Go className="spread" to={{ page: "poolBrief", id: item.address }}>
         <span className="inline">
           <PairLogo item={item} />
-          <span>
+          <span className="chat-name">
             {item.name}
             <small>{item.dex}</small>
           </span>
         </span>
-        <ChevronRight size={16} />
+        <span className="chat-figure">
+          {compact(item.liquidity, "usd")}
+          <small>{t("liquidity", "likuiditas")}</small>
+        </span>
       </Go>
-      <p>
-        {t("Liquidity", "Likuiditas")}{" "}
-        <strong>{compact(item.liquidity, "usd")}</strong> ·{" "}
-        {t("24h volume", "Volume 24j")}{" "}
-        <strong>{compact(item.volume, "usd")}</strong>
-      </p>
-      {detail && (
+      {single && (
         <Go
           className="inline chat-link"
           to={{ page: "poolBrief", id: item.address }}
@@ -104,163 +80,86 @@ function PoolAnswer({ item, detail }: { item: DexPool; detail: boolean }) {
     </div>
   );
 }
+function Facts({ table }: { table: AgentPreview }) {
+  return (
+    <div className="action-preview" data-transaction="false">
+      <div className="spread action-title">
+        <h3>{table.title}</h3>
+      </div>
+      <dl>
+        {table.rows.map(([key, value], i) => (
+          <div className="spread" key={i}>
+            <dt>{key}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {table.message && <p>{table.message}</p>}
+      {table.at && <Attribution at={table.at} />}
+    </div>
+  );
+}
 function Answer({
   reply,
-  prompt,
   active,
   edit,
   actions,
 }: {
   reply: Reply;
-  prompt: string;
   active: boolean;
   edit: () => void;
   actions: ReactNode;
 }) {
   const t = useText();
   const { send } = useConversation();
-  const { me } = useSession();
-  switch (reply.kind) {
-    case "notice":
-      return <p>{reply.text}</p>;
-    case "score":
-      return (
-        <>
-          <p>
-            {reply.wrapped ? t("Wrapped ", "Versi wrapped ") : ""}
-            {reply.item.symbol} · GT Score{" "}
-            <strong>
-              {reply.score === null
-                ? t("unavailable", "tidak tersedia")
-                : reply.score.toFixed(1) + " / 100"}
-            </strong>
-          </p>
-          <p>
-            {t(
-              "This score reflects onchain activity and security signals. It can change over time.",
-              "Skor ini mencerminkan aktivitas dan sinyal keamanan onchain. Nilainya dapat berubah.",
-            )}
-          </p>
-          <Attribution />
-        </>
-      );
-    case "coins":
-      return (
-        <>
-          {reply.items.map((item) => (
-            <TokenAnswer
-              key={item.id}
-              item={item}
-              detail={reply.items.length === 1}
-            />
-          ))}
-          <Attribution at={reply.items[0]?.at ?? undefined} />
-          {active && reply.items.length === 1 && (
-            <div className="follow-ups">
-              <button
-                type="button"
-                className="inline"
-                onClick={() =>
-                  send(t("What’s its GT score?", "Berapa skor GT token ini?"))
-                }
-              >
-                {t("GT score", "Skor GT")}
-                <ArrowUpRight size={16} />
-              </button>
-              <button
-                type="button"
-                className="inline"
-                onClick={() =>
-                  send(t("Show its pools", "Lihat pool token ini"))
-                }
-              >
-                {t("Find pools", "Cari pool")}
-                <ArrowUpRight size={16} />
-              </button>
-            </div>
-          )}
-        </>
-      );
-    case "pools":
-      return (
-        <>
-          {reply.items.map((item) => (
-            <PoolAnswer
-              key={item.address}
-              item={item}
-              detail={reply.items.length === 1}
-            />
-          ))}
-          <Attribution />
-        </>
-      );
-    case "agent": {
-      const { message, plan, choices, preview, at } = reply.result;
-      if (reply.state)
-        return (
-          <p>
-            {preview?.title} ·{" "}
+  const coins = reply.coins ?? [];
+  const pools = reply.pools ?? [];
+  const text = reply.text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return (
+    <>
+      {text.map((p, i) => (
+        <p key={i} role={reply.failed && !i ? "alert" : undefined}>
+          {p}
+        </p>
+      ))}
+      {coins.map((item) => (
+        <TokenCard key={item.id} item={item} single={coins.length === 1} />
+      ))}
+      {pools.map((item) => (
+        <PoolCard key={item.address} item={item} single={pools.length === 1} />
+      ))}
+      {(coins.length > 0 || pools.length > 0) && (
+        <Attribution at={coins[0]?.at ?? undefined} />
+      )}
+      {reply.table && <Facts table={reply.table} />}
+      {reply.preview &&
+        (reply.state ? (
+          <p className="chat-status">
+            {reply.preview.title} ·{" "}
             {reply.state === "confirmed"
               ? t("Confirmed", "Berhasil")
               : t("Cancelled", "Dibatalkan")}
           </p>
-        );
-      return (
-        <>
-          {message && <p>{message}</p>}
-          {preview && (
-            <ActionPreview
-              preview={preview}
-              request={reply.request}
-              active={active}
-              actions={actions}
-              edit={edit}
-              send={send}
-            />
-          )}
-          {reply.result.follow &&
-            active &&
-            /close|batasnya/i.test(message ?? "") && (
-              <button
-                type="button"
-                className="inline chat-link"
-                onClick={() =>
-                  send(
-                    t("In 3 months, invite @abian", "3 bulan, undang @abian"),
-                  )
-                }
-              >
-                {t("3 months · Invite @abian", "3 bulan · Undang @abian")}
-                <ArrowUpRight size={16} />
-              </button>
-            )}
-          {active &&
-            choices?.map((c) => (
-              <button
-                className="spread"
-                key={c.id}
-                type="button"
-                onClick={() => send(prompt, { id: c.id, name: c.name })}
-              >
-                {c.name}
-                <span>{money(c.price, me.currency)}</span>
-              </button>
-            ))}
-          {plan && !preview && <strong>{plan.summary}</strong>}
-
-          {!preview && (plan || at || choices) && (
-            <Attribution at={plan?.at ?? at} />
-          )}
-        </>
-      );
-    }
-  }
+        ) : (
+          <ActionPreview
+            preview={reply.preview}
+            active={active}
+            actions={actions}
+            edit={edit}
+            send={send}
+          />
+        ))}
+    </>
+  );
 }
 
 export function Ask() {
   const t = useText();
   const session = useSession();
-  const { authorize, guest, api } = session;
+  const { guest, api } = session;
   const { turns, send, pending, clear, finishPlan } = useConversation();
   const { back } = useNavigation();
   const [text, set] = useState("");
@@ -268,13 +167,11 @@ export function Ask() {
   const thread = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const last = turns.at(-1);
-  const tx = useTransaction((receipt) => {
-    if (last && !receipt.more) finishPlan(last.id, "confirmed");
+  const tx = useTransaction(() => {
+    if (last) finishPlan(last.id, "confirmed");
   });
-  const plan =
-    last?.reply?.kind === "agent" && !last.reply.state && last.id !== editing
-      ? last.reply.result.plan
-      : undefined;
+  const open = last?.reply && !last.reply.state ? last.reply : undefined;
+  const plan = last && last.id !== editing ? open?.plan : undefined;
   useLayoutEffect(() => {
     const node = thread.current;
     if (!node) return;
@@ -299,98 +196,69 @@ export function Ask() {
   function submit(prompt: string) {
     if (!prompt.trim() || pending || tx.busy) return;
     tx.setError("");
+    // A new message replaces a draft that is still waiting for review.
+    if (last && open?.preview) {
+      if (open.plan && !guest)
+        void api("agent/dismiss", { id: open.plan.id }).catch(() => {});
+      finishPlan(last.id, "cancelled");
+    }
+    setEditing(undefined);
     send(prompt);
     set("");
   }
   function edit() {
-    if (last?.reply?.kind !== "agent") return;
+    if (!last) return;
     setEditing(last.id);
-    set(last.reply.request);
+    set(last.prompt);
     requestAnimationFrame(() => input.current?.focus());
   }
   async function execute() {
     if (!plan) return;
-    if (plan.trigger && !tx.receipt) await authorize();
     await tx.prepare("agent/execute-step", { id: plan.id });
   }
 
-  if (tx.receipt)
-    return (
-      <ReviewScreen tx={tx}>
-        {tx.receipt?.more ? (
-          <>
-            <p>
-              {t(
-                "Purchase complete. The sell order needs a separate signature.",
-                "Pembelian berhasil. Order jual perlu tanda tangan terpisah.",
-              )}
-            </p>
-            <button
-              disabled={tx.busy}
-              className="button"
-              onClick={() => tx.run(execute)}
-            >
-              {t("Review sell order", "Tinjau order jual")}
-            </button>
-          </>
-        ) : (
-          tx.receipt?.orderId && (
-            <Go to="orders">{t("Open orders", "Lihat order")}</Go>
-          )
-        )}
-      </ReviewScreen>
-    );
+  if (tx.receipt) return <ReviewScreen tx={tx} />;
 
   function cancel() {
     if (!last) return;
     tx.run(async () => {
-      if (plan) await api("agent/dismiss", { id: plan.id });
+      // A plan that already left review (sent or failed) has nothing to dismiss.
+      if (plan) await api("agent/dismiss", { id: plan.id }).catch(() => {});
       tx.back();
       finishPlan(last.id, "cancelled");
     });
   }
-  const controls =
-    last?.reply?.kind === "agent" && last.reply.result.preview?.limits ? (
-      <div className="plan-actions">
-        {plan?.trigger && (
-          <p>
-            {t(
-              "Jupiter holds the deposit in a custodial vault. Each step requires a signature.",
-              "Jupiter menyimpan setoran di vault kustodian. Tiap tahap perlu tanda tangan.",
-            )}
-          </p>
-        )}
-        <div className="action-buttons">
-          {guest &&
-            (session.login ? (
-              <button type="button" className="button" onClick={session.login}>
-                {t("Sign in to approve", "Masuk untuk menyetujui")}
-              </button>
-            ) : (
-              <button type="button" className="button" onClick={edit}>
-                {t("Edit request", "Ubah permintaan")}
-              </button>
-            ))}
-          {plan && (
-            <button
-              type="button"
-              className="button"
-              disabled={tx.busy}
-              onClick={() => tx.run(execute)}
-            >
-              {tx.busy
-                ? t("Preparing…", "Menyiapkan…")
-                : plan.trigger
-                  ? t("Connect and review", "Hubungkan dan tinjau")
-                  : t("Review transaction", "Tinjau transaksi")}
+  const controls = open?.preview?.limits ? (
+    <div className="plan-actions">
+      <div className="action-buttons">
+        {guest &&
+          (session.login ? (
+            <button type="button" className="button" onClick={session.login}>
+              {t("Sign in to approve", "Masuk untuk menyetujui")}
             </button>
-          )}
-          <button type="button" disabled={tx.busy} onClick={cancel}>
-            {t("Cancel", "Batal")}
+          ) : (
+            <button type="button" className="button" onClick={edit}>
+              {t("Edit request", "Ubah permintaan")}
+            </button>
+          ))}
+        {plan && (
+          <button
+            type="button"
+            className="button"
+            disabled={tx.busy}
+            onClick={() => tx.run(execute)}
+          >
+            {tx.busy
+              ? t("Preparing…", "Menyiapkan…")
+              : t("Review transaction", "Tinjau transaksi")}
           </button>
-        </div>
+        )}
+        <button type="button" disabled={tx.busy} onClick={cancel}>
+          {t("Cancel", "Batal")}
+        </button>
       </div>
-    ) : null;
+    </div>
+  ) : null;
   const examples = [
     { Icon: Send, question: t("Send $2 to @abian", "Kirim $2 ke @abian") },
     {
@@ -431,18 +299,16 @@ export function Ask() {
           <Go to="settings" aria-label={t("Settings", "Pengaturan")}>
             <Settings size={20} />
           </Go>
-          {!guest && (
-            <Go to="orders" aria-label={t("Orders", "Order")}>
-              <ListOrdered size={21} />
-            </Go>
-          )}
           <button
             type="button"
             disabled={!turns.length || pending || tx.busy || !!tx.review}
             aria-label={t("New chat", "Obrolan baru")}
             onClick={() => {
+              if (plan)
+                void api("agent/dismiss", { id: plan.id }).catch(() => {});
               clear();
               set("");
+              setEditing(undefined);
               tx.setError("");
               input.current?.focus();
             }}
@@ -506,14 +372,13 @@ export function Ask() {
                   </div>
                 ) : turn.reply ? (
                   <Answer
-                    prompt={turn.prompt}
                     reply={turn.reply}
                     edit={edit}
                     actions={controls}
                     active={turn === last && editing !== last.id}
                   />
                 ) : (
-                  <p role="status">{t("Checking…", "Memeriksa…")}</p>
+                  <p role="status">{t("Thinking…", "Berpikir…")}</p>
                 )}
               </div>
             </div>
@@ -521,7 +386,7 @@ export function Ask() {
         ))}
         {!tx.review && tx.error && <Status error={tx.error} />}
       </div>
-      {!plan && (
+      {!tx.review && (
         <form
           className="composer"
           onSubmit={(e) => {
@@ -560,67 +425,5 @@ export function Ask() {
         </form>
       )}
     </section>
-  );
-}
-export function Orders() {
-  const t = useText(),
-    tx = useTransaction(),
-    { authorize, guest } = useSession();
-  const { data, error, mutate } = useRead<Order[]>("orders", 30000);
-  if (tx.review || tx.receipt) return <ReviewScreen tx={tx} />;
-  return (
-    <>
-      <h1>{t("Orders", "Order")}</h1>
-      {guest ? (
-        <p>
-          {t(
-            "Connect a wallet to see your orders.",
-            "Hubungkan dompet untuk melihat order.",
-          )}
-        </p>
-      ) : error ? (
-        <button
-          className="button"
-          onClick={() =>
-            tx.run(async () => {
-              await authorize();
-              await mutate();
-            })
-          }
-        >
-          {t("Connect Jupiter", "Hubungkan Jupiter")}
-        </button>
-      ) : !data ? (
-        <Status />
-      ) : !data.length ? (
-        <p>{t("No orders yet.", "Belum ada order.")}</p>
-      ) : (
-        data.map((order) => (
-          <div className="spread row" key={order.id}>
-            <div>
-              {order.summary}
-              <small>{order.state}</small>
-            </div>
-            {[
-              "pending",
-              "open",
-              "ready_to_cancel",
-              "pending_withdraw",
-            ].includes(order.state) && (
-              <button
-                disabled={tx.busy}
-                onClick={() =>
-                  tx.run(() => tx.prepare("orders/" + order.id + "/cancel", {}))
-                }
-              >
-                {t("Cancel", "Batalkan")}
-              </button>
-            )}
-          </div>
-        ))
-      )}
-      {data && data.length > 0 && <Attribution />}
-      {tx.error && <Status error={tx.error} />}
-    </>
   );
 }

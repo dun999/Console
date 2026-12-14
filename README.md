@@ -31,6 +31,19 @@ The account stores the selected mode in Postgres. Guest choices stay in the curr
 
 **Tokens** shows token balances. **Pools** shows open Meteora positions and unclaimed fees, plus Patungan contributions for signed-in users. Signing in loads the connected wallet automatically. Guests can tap **•••** beside the tabs to look up a public Solana address in read-only mode. Tap **Close** to stop viewing it.
 
+### Financial diary and call protection
+
+<p>
+  <img src="docs/diary.png" width="26%" alt="Guest spending example with a monthly category chart">
+  <img src="docs/call-lock.png" width="26%" alt="Simulated call warning with 20 seconds remaining">
+</p>
+
+**Wallet → Financial diary** shows monthly spending and income for the last 12 months in Jakarta time. Tap a category to see its payments. Signed-in accounts use confirmed transfers, gifts, Patungan contributions, refunds and payouts recorded by this app. Swaps, pool goals, fees and outside deposits are excluded. Guests see labeled examples.
+
+Run `pnpm db:migrate` before serving the new version. Migration 004 adds a field for fiat estimates and an index for monthly queries. The diary uses quote-time values when available and labels conversions using current rates. It can read older transfer, gift, contribution and refund receipts with a recognizable IDR or USD estimate. Earlier pool releases lack a reliable recipient record in the activity feed and are excluded.
+
+**Settings → Call protection** lets you lock the wallet for 20 seconds. The [Android and iOS hosts](docs/mobile.md) also trigger the warning when they detect a call and keep it open until both the call and the countdown have ended. Browser detection depends on audio interruption events and can miss calls.
+
 ## Explore markets
 
 Open **Invest** to browse tokens or **Invest → Pools** to compare DEX pools. The label beside the Invest heading shows the current mode. After onboarding, change it under **Settings → Market mode**, alongside currency and language. The mode filters discovery and leaves existing holdings visible.
@@ -58,7 +71,7 @@ Stocks and ETFs use the Solana-mapped xStocks category and CoinGecko's tokenized
   <img src="docs/pool.png" width="24%" alt="Orca pool detail with chart and deposit link">
 </p>
 
-Start with **What is the price of SOL?** or tap **Ask conSOLe** on a token. Try **GT score** or **Find pools** to follow up. The conversation stays in memory across tabs until a new chat, page reload, account switch or mode change. Guest questions use CoinGecko lookups for prices, tokens and pools. Signed-in trade instructions require a separate review and wallet signature.
+Ask is an AI agent. It reads the whole conversation, calls server tools for market data, pools, your wallet and drafts, and writes every reply itself. Start with **What is the price of SOL?** or tap **Ask conSOLe** on a token or pool, then follow up in your own words. Token and pool cards under a reply link to the full analysis. The conversation stays in memory across tabs until a new chat, page reload or account switch. Guests can ask about markets and preview drafts. Every transaction needs a separate review and wallet signature.
 
 ### Wallet requests
 
@@ -68,7 +81,7 @@ Start with **What is the price of SOL?** or tap **Ask conSOLe** on a token. Try 
   <img src="docs/allocation.png" width="31%" alt="Editable SOL and USDC target weights">
 </p>
 
-Try a complete instruction, or start in **Patungan → Create with Ask conSOLe**. Ask prompts for missing amounts, recipients or deadlines. Guest drafts use public prices and cannot resolve private accounts or submit transactions.
+Try a complete instruction, or start in **Patungan → Create with Ask conSOLe**. Ask asks for a missing amount, recipient or deadline instead of guessing. Sending a new message replaces a draft that is still waiting for review. Guest drafts use public prices and cannot resolve private accounts or submit transactions.
 
 | Message | What Ask prepares |
 | --- | --- |
@@ -118,10 +131,10 @@ For private screens, supply the relevant settings in `apps/web/.env.local`. Run 
 | Markets | Set `COINGECKO_PLAN=pro` for Analyst or `demo` for Demo, and supply `COINGECKO_API_KEY` server-side. The public option sends no key. Use a Pro key for the full onchain and Insights experience. |
 | Account | Set `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET`, `DATABASE_URL` and `SOLANA_RPC_URL`. Enable email, Google, embedded Solana wallets and external wallets in Privy. Allow the app origin. |
 | Network | Use a Solana mainnet HTTPS RPC. Supply a separate browser-safe, origin-restricted `NEXT_PUBLIC_SOLANA_RPC_URL` with WebSocket support if needed. |
-| Swaps and orders | Supply `JUPITER_API_KEY`. Use a stable, private 32-byte base64 `APP_ENCRYPTION_KEY` for Jupiter refresh sessions. Rotating it requires users to reconnect. |
-| Ask | Set `ANTHROPIC_API_KEY` and an available `ANTHROPIC_MODEL` for structured intent parsing and trade orders. The parser receives the instruction, including any supplied names or addresses. Common wallet drafts also work through the local English and Indonesian parser. |
+| Swaps | Mainnet swaps route through Jupiter's keyless Swap API. `JUPITER_API_KEY` is optional and only raises its rate limit. On devnet, set `DEVNET_ROUTER_KEY` to a funded desk wallet that fills SOL and USDC swaps at the CoinGecko price. It is ignored unless the USDC mint is a test mint and the RPC reports the devnet genesis hash. |
+| Ask | Set `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`, which must support tool calls), or `ANTHROPIC_API_KEY` with `ANTHROPIC_MODEL`. The model receives the conversation and the tool results, including any names or addresses the user typed. Without a key, Ask reports that it is unavailable. |
 | Patungan | Set `NEXT_PUBLIC_ARUNIKA_PROGRAM_ID` only after an authorized deployment matching the shared IDL. |
-| Scheduled reconciliation | Set a private `CRON_SECRET`. The Vercel schedule calls `/api/cron/sync-orders` daily at 03:00 UTC. The Orders page refreshes every 30 seconds while open. |
+| Scheduled cleanup | Set a private `CRON_SECRET`. The Vercel schedule calls `/api/cron/sync-orders` daily at 03:00 UTC to clear expired rate-limit buckets and cached prices. |
 
 Keep all secrets out of public variables, URLs, screenshots and Git. The pre-commit hook runs the environment guard and Gitleaks locally or via Docker. The workflow in `.github/workflows/checks.yml` also checks Git history. A deployment should use `apps/web` as the project root with access to workspace files and secrets supplied by the hosting platform.
 
@@ -171,7 +184,7 @@ The server uses the [CoinGecko REST API](https://docs.coingecko.com/reference/in
 | Direct gifts | The wallet sends an existing balance or offers a separate purchase first. The subsequent gift requires another review and signature. |
 | Patungan | The creator fixes a USDC goal, recipient and deadline. The program controls a separate vault per pool. The creator can release once the goal is met. After the deadline anyone can release a funded pool, so it never depends on the creator's keys, and the payout still only goes to the recipient's USDC account. Contributors can reclaim their own deposits after cancellation or an unsuccessful deadline. |
 | Invest | Jupiter Swap V2 handles purchases and sales against USDC. The server checks quoted input, output and implied price against CoinGecko. |
-| Ask | A constrained intent becomes a proposed order. A purchase followed by a conditional exit needs two signatures. The exit is based on the actual purchase fill. Jupiter holds the deposit in a custodial vault while the order is funded. [Order history](https://developers.jup.ag/docs/trigger/order-history) supplies states and fill events. |
+| Ask | The model answers through tools and drafts at most one transaction per reply. The server prices every draft, enforces your limits and accepts only recipients and invitees the user typed, so tool data can never choose a destination. Buys, sells and swaps fill at the current routed price; price targets, take profit and stop loss are declined. The review card shows what the server built, and the wallet signs only that. |
 
 conSOLe requests wallet signatures for each transaction. The server simulates before review and checks the message digest and wallet signature before submission. A prepared request expires after 75 seconds. If confirmation times out, inspect the wallet and [Solana Explorer](https://explorer.solana.com/) before attempting another payment. The app does not automatically replay ambiguous submissions.
 
@@ -215,6 +228,6 @@ Design references included Figma's writing on [web typography and color](https:/
 - This is a local implementation. Production sign-in, funded transactions, live model evaluation, private-page performance, deployment and a published demo remain unverified. There has been no independent security audit. Resolve outstanding dependency advisories before handling real funds.
 - No rupiah deposit or withdrawal service is included. Funding uses Solana transfers. Users pay their own SOL fees and any token account rent. The wallet links to SOL purchases when low.
 - The app requires a supported region and eligibility confirmation for tokenized stocks. It blocks missing region data, the US, Canada, Australia, the UK and other restricted countries. `LOCAL_TEST_COUNTRY` is for development only. Review the [issuer restrictions](https://xstocks.com/partner) before launch. The geographic check alone does not establish eligibility.
-- Default Ask ceilings are USD 100 per action and USD 300 per rolling 24 hours. Trigger orders require USD 10, or USD 11 for the purchase plus exit flow. The app checks the latest 100 Jupiter order records on refresh. Exits can fail or require another review even after a purchase succeeds.
+- Default Ask ceilings are USD 100 per action and USD 300 per rolling 24 hours. Every swap still needs a review and a wallet signature.
 - Direct gifts require an existing recipient wallet. Claim links, Blinks, X handle resolution and alerts remain outside this implementation.
 - Mainnet deployment and each funded test require explicit owner approval. No public license has been selected.

@@ -21,17 +21,17 @@ it("puts attribution next to the public price and never invents a price", () => 
   const missing = renderToStaticMarkup(<Markets initial={[]} />);
   expect(missing).not.toContain("Rp0");
 });
-it("renders the second review over the purchase receipt and never signs on render", () => {
+it("renders a review with its data source and never signs on render", () => {
   const tx: ReturnType<typeof useTransaction> = {
     review: {
       id: "step",
       transaction: "",
-      title: "Fund order",
-      summary: "Vault deposit",
+      title: "Review swap",
+      summary: "0.1 SOL → ≈ 13.5 USDC",
       at,
       fee: "SOL fee",
     },
-    receipt: { signature: "previous", more: true },
+    receipt: undefined,
     busy: false,
     error: "",
     sign: vi.fn(),
@@ -42,7 +42,7 @@ it("renders the second review over the purchase receipt and never signs on rende
     run: vi.fn(),
   };
   const html = renderToStaticMarkup(<ReviewScreen tx={tx} />);
-  expect(html).toContain("Fund order");
+  expect(html).toContain("Review swap");
   expect(html).toContain("Confirm and sign");
   expect(html).toContain("Data provided by CoinGecko");
   expect(tx.sign).not.toHaveBeenCalled();

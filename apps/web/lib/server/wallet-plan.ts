@@ -4,18 +4,14 @@ import { displayUnits, type AgentResult } from "@arunika/shared";
 import type { Member } from "./auth";
 import { balance } from "./chain";
 import { tradable } from "./assets";
-import { recipient } from "./contacts";
+import { recipient, giftRecipient } from "./contacts";
 import { one, sql } from "./db";
 import { Problem } from "./errors";
 import { pools, create, poolAction, detail } from "./pools";
 import { currentPrice, publicPrices } from "./price";
 import { transfer, quoteSwap } from "./trade";
 import { checkSpend, settings } from "./spending";
-import {
-  quoteTitle,
-  type WalletIntent,
-  type PaymentAsset,
-} from "../wallet-intent";
+import type { WalletIntent, PaymentAsset } from "../wallet-intent";
 import { walletQuote, feeReserve, type WalletQuote } from "../wallet-quote";
 
 export type WalletPlan = {
@@ -44,14 +40,6 @@ async function available(m: Member) {
   return { sol: sol.toFixed(), usdc: usdc.toFixed() };
 }
 
-// Ask reads a pool title from quotes. Without quotes, use the member's own pool titles.
-export async function quotePool(m: Member, text: string) {
-  return quoteTitle(
-    text,
-    (await pools(m)).map((p) => p.title),
-  );
-}
-
 export async function planWallet(
   m: Member,
   action: WalletIntent,
@@ -68,7 +56,9 @@ export async function planWallet(
   if (preview.blocked) return { preview };
   checkSpend(limits, quote.usd, used);
   if ("to" in action) {
-    details.expected = (await recipient(m, action.to)).address;
+    details.expected = (
+      await (action.kind === "gift" ? giftRecipient : recipient)(m, action.to)
+    ).address;
     preview.rows.push([id ? "Dompet" : "Wallet", details.expected]);
   } else if (action.kind === "create") {
     details.expected = action.recipient
@@ -128,7 +118,6 @@ export async function planWallet(
     plan: {
       id: row.id,
       summary: preview.title,
-      trigger: false,
       at: preview.at ?? 0,
     },
   };
@@ -162,7 +151,6 @@ export async function reviewWallet(m: Member, plan: string, p: WalletPlan) {
       currency: "usd",
       raw,
       plan,
-      follow: false,
     });
   }
   if ("to" in action && p.expected) {

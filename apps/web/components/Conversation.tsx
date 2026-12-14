@@ -7,47 +7,23 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  money,
-  quotesSchema,
-  type AgentResult,
-  type Activity,
-  type Pool,
-  type Portfolio,
-} from "@arunika/shared";
-import { walletKind, interpretWallet } from "@/lib/wallet-intent";
-import { walletQuote } from "@/lib/wallet-quote";
+import type { About, ChatMessage, ChatReply } from "@/lib/chat";
+import type { DexPool, Token } from "@/lib/explore";
 import { guestLimits } from "./AskLimits";
-import type {
-  DexPool,
-  MarketPage,
-  PoolPage,
-  Token,
-  TokenDetail,
-  Security,
-} from "@/lib/explore";
 import { useNavigation } from "./Navigation";
 import { useSession } from "./Session";
 import { useText } from "./Common";
-import { readPublicData } from "./Guest";
 import { useDiscovery } from "./Discovery";
 
-export type Reply =
-  | { kind: "coins"; items: Token[] }
-  | { kind: "pools"; items: DexPool[] }
-  | { kind: "score"; item: Token; score: number | null; wrapped: boolean }
-  | {
-      kind: "agent";
-      result: AgentResult;
-      request: string;
-      state?: "confirmed" | "cancelled";
-    }
-  | { kind: "notice"; text: string };
+export type Reply = ChatReply & {
+  failed?: boolean;
+  state?: "confirmed" | "cancelled";
+};
 type Turn = { id: number; prompt: string; reply?: Reply };
 type Chat = {
   turns: Turn[];
   pending: boolean;
-  send: (text: string, choice?: { id: string; name: string }) => void;
+  send: (text: string, about?: About) => void;
   askToken: (token: Token) => void;
   askPool: (pool: DexPool) => void;
   finishPlan: (id: number, state: "confirmed" | "cancelled") => void;
@@ -60,18 +36,34 @@ export function useConversation() {
   return chat;
 }
 
-// Public price and pool questions are resolved from the same feed as Invest.
-// Private order instructions are sent only after authentication.
-function coinQuery(text: string) {
-  return text
-    .replace(
-      /\b(what|is|the|price|of|how|much|did|move|harga|berapa|sekarang|hari|ini|today|analisis|analyze|tell|me|about|doing|worth|show|pergerakan)\b/gi,
-      " ",
-    )
-    .replace(/[?$!]/g, "")
-    .trim()
-    .replace(/\s+/g, " ");
+// The agent only sees text, so describe the cards a reply showed.
+function remembered(reply: Reply) {
+  const notes = [
+    ...(reply.coins ?? []).map((c) => "token " + c.symbol + " (" + c.id + ")"),
+    ...(reply.pools ?? []).map((p) => "pool " + p.name + " " + p.address),
+    ...[reply.table, reply.preview].flatMap((card) =>
+      card
+        ? [card.title + ": " + card.rows.map((r) => r.join(" ")).join("; ")]
+        : [],
+    ),
+  ];
+  const state = reply.state ? " (" + reply.state + ")" : "";
+  return (
+    reply.text +
+    (notes.length ? "\n[Cards shown: " + notes.join(" | ") + state + "]" : "")
+  ).slice(0, 2000);
 }
+// Follow-ups like "its pools" refer to the one token or pool on screen.
+function focus(turns: Turn[]): About | undefined {
+  for (const turn of [...turns].reverse()) {
+    const r = turn.reply;
+    if (!r || r.failed) continue;
+    if (r.coins?.length === 1) return { coin: r.coins[0].id };
+    if (r.pools?.length === 1) return { pool: r.pools[0].address };
+    if (r.coins?.length || r.pools?.length) return undefined;
+  }
+}
+
 export function ConversationProvider({ children }: { children: ReactNode }) {
   const t = useText();
   const session = useSession();
@@ -82,282 +74,65 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const serial = useRef(0);
   const pending = turns.some((turn) => !turn.reply);
-  const append = (turn: Turn) => setTurns((history) => [...history, turn]);
-  function open(prompt: string, reply: Reply) {
-    append({ id: ++serial.current, prompt, reply });
-    go({ page: "agent" });
-  }
-  async function resolve(text: string, choice?: string): Promise<Reply> {
-    const notice = (en: string, id: string): Reply => ({
-      kind: "notice",
-      text: t(en, id),
-    });
-    const lang = t("en", "id");
-    const prev = turns.at(-1)?.reply;
-    const follow = prev?.kind === "agent" && prev.result.follow;
-    const request =
-      follow &&
-      !walletKind(text) &&
-      !/\b(buy|sell|beli|jual|price|harga|show|how|what|cancel|batal)\b/i.test(
-        text,
-      )
-        ? prev.request + " " + text
-        : text;
-    if (request.length > 500)
-      return notice("Please shorten the request.", "Persingkat permintaan.");
-    const agent = (result: AgentResult): Reply => ({
-      kind: "agent",
-      result,
-      request,
-    });
-    const signedPlan = async () =>
-      agent(
-        await session.api<AgentResult>("agent/plan", {
-          text: request,
-          choice,
-          lang,
-        }),
-      );
-    const kind = walletKind(request);
-    if (
-      /\b(limits?|batas|maximum|max payment)\b/i.test(request) &&
-      !/\b(limit order|buy|sell|beli|jual)\b/i.test(request)
-    ) {
-      const limits = session.guest
-        ? guestLimits()
-        : (
-            await session.api<{ limits: ReturnType<typeof guestLimits> }>(
-              "agent/limits",
-            )
-          ).limits;
-      return agent({
-        message: t(
-          "Change spending limits only in Settings. Every transaction needs your signature.",
-          "Ubah batas di Pengaturan. Setiap transaksi perlu tanda tangan.",
-        ),
-        preview: {
-          title: t("Ask spending limits", "Batas belanja Tanya"),
-          rows: [
-            [t("Per action", "Per aksi"), money(limits.perAction, "usd")],
-            ["24h", money(limits.daily, "usd")],
-          ],
-        },
-      });
-    }
-    if (kind) {
-      if (!session.guest) return signedPlan();
-      const parsed = interpretWallet(request, kind, lang === "id");
-      if ("question" in parsed)
-        return agent({ message: parsed.question, follow: parsed.follow });
-      const prices = quotesSchema.parse(
-        await readPublicData("/api/public/markets"),
-      );
-      return agent({
-        preview: walletQuote(
-          parsed.action,
-          prices,
-          guestLimits(),
-          lang === "id",
-        ).preview,
-      });
-    }
-    if (
-      choice ||
-      /\b(buy|sell|swap|beli|jual|tukar|stop loss|take profit)\b/i.test(text)
-    ) {
-      if (session.guest)
-        return notice(
-          "Sign in to review a trade. You can preview a payment or a Patungan here.",
-          "Masuk untuk meninjau transaksi. Coba pembayaran atau patungan di sini.",
-        );
-      return signedPlan();
-    }
-    if (
-      /\b(balance|saldo|holdings|portfolio|portofolio|my pools|my patungan|patungan saya|activity|aktivitas|history|riwayat)\b/i.test(
-        text,
-      )
-    ) {
-      if (session.guest)
-        return notice(
-          "Sign in to see your wallet data.",
-          "Masuk untuk melihat data dompetmu.",
-        );
-      if (/\b(patungan|my pools)\b/i.test(text)) {
-        const list = await session.api<Pool[]>("pools");
-        return agent({
-          preview: {
-            title: "Patungan",
-            rows: list.slice(0, 6).map((p) => [p.title, p.goal + " USDC"]),
-            message: list.length
-              ? undefined
-              : t("No pools yet.", "Belum ada patungan."),
-          },
-        });
-      }
-      if (/\b(activity|aktivitas|history|riwayat)\b/i.test(text)) {
-        const list = await session.api<Activity[]>("activity");
-        return agent({
-          preview: {
-            title: t("Recent activity", "Aktivitas terbaru"),
-            rows: list.slice(0, 5).map((a) => [a.kind, a.description]),
-            message: list.length
-              ? undefined
-              : t("No activity yet.", "Belum ada aktivitas."),
-          },
-        });
-      }
-      const data = await session.api<Portfolio>("portfolio");
-      return agent({
-        preview: {
-          title: t("Wallet balance", "Saldo dompet"),
-          rows: data.holdings.slice(0, 6).map((h) => [h.symbol, h.amount]),
-          at: data.at,
-          message:
-            data.total === null
-              ? t(
-                  "Some prices are unavailable.",
-                  "Sebagian harga tidak tersedia.",
-                )
-              : (data.partial ? "≈ " : "") +
-                money(data.total, session.me.currency),
-        },
-      });
-    }
-    if (/^(help|what can you do|bantuan|bisa apa)\??$/i.test(text))
-      return notice(
-        "Try “Send $2 to @abian”, “Create a $100 Patungan for 3 months, invite @abian”, “Allocate $100 conservatively”, “My balance” or “SOL price”.",
-        "Coba “Kirim $2 ke @abian”, “Buat patungan $100 selama 3 bulan, undang @abian”, “Alokasikan $100 konservatif”, “Saldo” atau “Harga SOL”.",
-      );
-    if (
-      /@|[$€£]|\b(kirim|pay|funds|rebalance|patungan|rupiah|idr|usd|uang|dana)\b/i.test(
-        text,
-      )
-    ) {
-      if (!session.guest) return signedPlan();
-      return notice(
-        "Try “Send $2 to @abian” or “Start a $100 Patungan”.",
-        "Coba “Kirim $2 ke @abian” atau “Buat patungan $100”.",
-      );
-    }
-    const queryPools = async (
-      filter: { id: string } | { q: string },
-    ): Promise<Reply> => {
-      const params = new URLSearchParams({ topic: "pools", mode, ...filter });
-      const { items }: PoolPage = await readPublicData(
-        "/api/public/explore?" + params,
-      );
-      return items.length
-        ? { kind: "pools", items: items.slice(0, 3) }
-        : notice(
-            "No matching pools in this mode.",
-            "Tidak ada pool yang cocok di mode ini.",
-          );
+  async function ask(messages: ChatMessage[], about?: About) {
+    const body = {
+      messages,
+      lang: t("en", "id"),
+      mode,
+      currency: session.me.currency,
+      ...(about ? { about } : {}),
+      ...(session.guest ? { limits: guestLimits() } : {}),
     };
-    const wantsScore = /\b(score|skor)\b/i.test(text);
-    const wantsPools = /\bpools?\b/i.test(text);
-    const followUp = /\b(its|this token|token ini|nya)\b/i.test(text);
-    if (wantsPools && !followUp) {
-      const query = coinQuery(
-        text.replace(
-          /\b(pools?|dex|liquidity|top|solana|on|lihat|likuiditas|di|tampilkan|teratas)\b/gi,
-          " ",
-        ),
-      );
-      return queryPools({ q: query });
-    }
-    const query = coinQuery(
-      wantsScore
-        ? text.replace(
-            /[’']s\b|\b(its|gt|score|skor|for|this token|token ini|nya|dari)\b/gi,
-            " ",
-          )
-        : text,
-    );
-    const last = turns.at(-1)?.reply;
-    let target: Token | undefined;
-    if ((!query && wantsScore) || (wantsPools && followUp)) {
-      if (last?.kind === "score") target = last.item;
-      if (last?.kind === "coins" && last.items.length === 1)
-        target = last.items[0];
-      if (!target)
-        return notice(
-          "Which token do you mean? Try SOL or USDC.",
-          "Token mana? Coba SOL atau USDC.",
-        );
-    } else {
-      if (!query || query.length > 80 || !/^[-\p{L}\p{N}._ ]+$/u.test(query))
-        return notice(
-          "Try a token name, ticker or Solana pool.",
-          "Coba nama token, simbol atau pool Solana.",
-        );
-      const params = new URLSearchParams({
-        topic: "feed",
-        mode,
-        currency: session.me.currency,
-        q: query,
-      });
-      const { items }: MarketPage = await readPublicData(
-        "/api/public/explore?" + params,
-      );
-      const exact = items.filter((item) =>
-        [item.name, item.symbol, item.id].some(
-          (value) => value.toLowerCase() === query.toLowerCase(),
-        ),
-      );
-      if (!items.length)
-        return notice(
-          "No match in this mode. Try a Solana ticker or change modes in Settings.",
-          "Tidak ada hasil. Coba simbol token Solana atau ubah mode di Pengaturan.",
-        );
-      if (!wantsScore || exact.length !== 1)
-        return {
-          kind: "coins",
-          items: (exact.length ? exact : items).slice(0, 4),
-        };
-      target = exact[0];
-    }
-    const coin: TokenDetail = await readPublicData(
-      "/api/public/explore?" +
-        new URLSearchParams({
-          topic: "coin",
-          id: target.id,
-          currency: target.currency,
-        }),
-    );
-    if (!coin.contract)
-      return notice(
-        "No Solana mint was found.",
-        "Mint Solana tidak ditemukan.",
-      );
-    if (wantsPools) return queryPools({ id: coin.contract.address });
-    const params = new URLSearchParams({
-      topic: "security",
-      id: coin.contract.address,
+    if (!session.guest) return session.api<ChatReply>("agent/chat", body);
+    const response = await fetch("/api/public/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
     });
-    const { score }: Security = await readPublicData(
-      "/api/public/explore?" + params,
-    );
-    return { kind: "score", item: coin, score, wrapped: coin.wrapped };
+    const data = await response.json().catch(() => null);
+    if (!response.ok)
+      throw new Error(
+        response.status === 429
+          ? t(
+              "Please wait a moment and try again.",
+              "Tunggu sebentar lalu coba lagi.",
+            )
+          : (data?.error ??
+              t(
+                "Ask is unavailable. Try again.",
+                "Tanya sedang tidak tersedia. Coba lagi.",
+              )),
+      );
+    return data as ChatReply;
   }
-  async function send(raw: string, choice?: { id: string; name: string }) {
+  async function send(raw: string, about?: About) {
     const text = raw.trim();
     if (!text || pending) return;
     const id = ++serial.current;
-    append({ id, prompt: choice ? text + " · " + choice.name : text });
+    const history: ChatMessage[] = turns
+      .flatMap((turn): ChatMessage[] => [
+        { role: "user", text: turn.prompt.slice(0, 2000) },
+        ...(turn.reply && !turn.reply.failed
+          ? [{ role: "assistant" as const, text: remembered(turn.reply) }]
+          : []),
+      ])
+      .slice(-20);
+    const where = about ?? focus(turns);
+    setTurns((list) => [...list, { id, prompt: text }]);
     let reply: Reply;
     try {
-      reply = await resolve(text, choice?.id);
+      reply = await ask([...history, { role: "user", text }], where);
     } catch (error) {
       reply = {
-        kind: "notice",
+        failed: true,
         text:
           error instanceof Error
             ? error.message
             : t("Please try again.", "Coba lagi."),
       };
     }
-    setTurns((history) =>
-      history.map((turn) => (turn.id === id ? { ...turn, reply } : turn)),
+    setTurns((list) =>
+      list.map((turn) => (turn.id === id ? { ...turn, reply } : turn)),
     );
   }
   return (
@@ -368,23 +143,25 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
         send,
         clear: () => setTurns([]),
         finishPlan: (id, state) =>
-          setTurns((history) =>
-            history.map((turn) =>
-              turn.id === id && turn.reply?.kind === "agent"
+          setTurns((list) =>
+            list.map((turn) =>
+              turn.id === id && turn.reply
                 ? { ...turn, reply: { ...turn.reply, state } }
                 : turn,
             ),
           ),
-        askToken: (item) =>
-          open(t("Analyze ", "Analisis ") + item.symbol, {
-            kind: "coins",
-            items: [item],
-          }),
-        askPool: (pool) =>
-          open(t("Analyze ", "Analisis ") + pool.name + " · " + pool.dex, {
-            kind: "pools",
-            items: [pool],
-          }),
+        askToken: (item) => {
+          go({ page: "agent" });
+          void send(t("Analyze ", "Analisis ") + item.symbol, {
+            coin: item.id,
+          });
+        },
+        askPool: (pool) => {
+          go({ page: "agent" });
+          void send(t("Analyze ", "Analisis ") + pool.name + " · " + pool.dex, {
+            pool: pool.address,
+          });
+        },
       }}
     >
       {children}

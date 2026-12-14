@@ -1,0 +1,251 @@
+.gift-inbox {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 26px;
+}
+.gift-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--tint);
+}
+.gift-note > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.gift-note b {
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.gift-badge {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+}
+.app .gift-claim {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 15px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Header bell: a dot while a gift waits to be revealed. */
+.bell {
+  position: relative;
+  display: inline-flex;
+}
+.bell-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e5484d;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.unwrap {
+  gap: 10px;
+  padding-top: 6px;
+}
+.gift-from {
+  font-weight: 700;
+  color: var(--muted);
+}
+.giftbox {
+  width: min(64cqw, 236px);
+  overflow: visible;
+  margin: 4px auto 6px;
+  transform-origin: 50% 95%;
+}
+.giftbox .box {
+  fill: var(--accent);
+}
+.giftbox .giftbox-inside {
+  fill: color-mix(in srgb, var(--accent) 55%, white);
+}
+.giftbox .lid {
+  fill: color-mix(in srgb, var(--accent) 86%, white);
+}
+.giftbox .ribbon {
+  fill: var(--tint);
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.giftbox-shadow {
+  fill: var(--wash);
+}
+.giftbox-lid {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.giftbox-burst {
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.unwrap[data-state="wrapped"] .giftbox {
+  animation: gift-wiggle 2.8s ease-in-out infinite;
+}
+.unwrap[data-state="opening"] .giftbox-lid {
+  animation: gift-lid 0.75s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+.unwrap[data-state="opening"] .giftbox-burst {
+  animation: gift-burst 0.9s 0.18s ease-out;
+}
+.unwrap[data-state="open"] .giftbox-lid {
+  transform: translateY(-48px) rotate(-16deg);
+  opacity: 0;
+}
+.unwrap[data-state="opening"] .gift-contents {
+  animation: gift-rise 0.5s 0.4s both;
+}
+.gift-contents {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.gift-value {
+  color: var(--muted);
+  font-weight: 650;
+}
+.gift-contents blockquote {
+  margin: 10px 0 4px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--wash);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gift-hint {
+  color: var(--muted);
+  margin: 8px 0 12px;
+}
+@keyframes gift-wiggle {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  76% {
+    transform: rotate(-4deg);
+  }
+  82% {
+    transform: rotate(4deg);
+  }
+  88% {
+    transform: rotate(-2deg);
+  }
+  94% {
+    transform: rotate(1deg);
+  }
+}
+@keyframes gift-lid {
+  30% {
+    transform: translateY(5px);
+  }
+  100% {
+    transform: translateY(-48px) rotate(-16deg);
+    opacity: 0;
+  }
+}
+@keyframes gift-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+@keyframes gift-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unwrap .giftbox,
+  .unwrap .giftbox *,
+  .unwrap .gift-contents {
+    animation: none !important;
+  }
+  .unwrap[data-state="opening"] .giftbox-lid {
+    transform: translateY(-48px) rotate(-16deg);
+    opacity: 0;
+  }
+}
+
+/* Activity rows stay one line until tapped. */
+.activity-item + .activity-item {
+  border-top: 1px solid var(--line);
+}
+.activity-item > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 675;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.activity-item > summary::-webkit-details-marker {
+  display: none;
+}
+.activity-item > summary > svg {
+  flex: none;
+  opacity: 0.6;
+  transition: transform 0.2s ease;
+}
+.activity-item[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.activity-item > .facts {
+  margin: -4px 0 0;
+  padding: 2px 14px;
+  border-radius: 14px;
+  background: var(--wash);
+}
+.activity-item > .facts > div {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.activity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 12px 0 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.activity-item:not(:has(.activity-actions)) > .facts {
+  margin-bottom: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .activity-item > summary > svg {
+    transition: none;
+  }
+}

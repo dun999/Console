@@ -8,8 +8,6 @@ import {
   displayUnits,
   money,
   handleSchema,
-  validateIntent,
-  type Intent,
 } from "@arunika/shared";
 import {
   Keypair,
@@ -116,33 +114,6 @@ describe("Identity", () => {
     expect(digest(tx(11))).not.toBe(before);
   });
 });
-describe("Agent validation", () => {
-  const i: Intent = {
-    kind: "buy",
-    asset: "SOL",
-    amount: 30,
-    currency: "usd",
-    takeProfit: 10,
-    stopLoss: 5,
-    days: 30,
-    targetUsd: null,
-    buyDrop: null,
-    clarify: null,
-  };
-  it("allows a valid OCO plan", () => expect(validateIntent(i)).toBe(true));
-  it.each([
-    { amount: 0 },
-    { days: 91 },
-    { currency: "percent" as const },
-    { stopLoss: 96 },
-    { takeProfit: 501 },
-    { buyDrop: 2 },
-    { targetUsd: 5 },
-  ])("rejects invalid combinations %o", (patch) =>
-    expect(validateIntent({ ...i, ...patch })).toBe(false),
-  );
-});
-
 it("distinguishes Indonesian thousands separators from fractional dollars", () => {
   expect(amountText("Rp50.000", "idr")).toBe("50000");
   expect(amountText("1.200.000", "idr")).toBe("1200000");

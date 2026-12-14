@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useLayoutEffect, type CSSProperties } from "react";
 import { Brand, useLanguage, language } from "./Common";
 import { ThemeProvider, useAppTheme } from "./Theme";
+import { CallLock } from "./CallLock";
+import { DiaryScreen } from "./Diary";
 import { GuestSession } from "./Guest";
 import { Status, useSession } from "./Session";
 import {
@@ -13,14 +15,15 @@ import {
   UsersRound,
   ChartNoAxesCombined,
   MessageCircle,
-  History,
+  Bell,
 } from "lucide-react";
-import { Wallet, Preferences, Contacts, ActivityFeed, Receive } from "./Wallet";
+import { Wallet, Preferences, Contacts, Receive } from "./Wallet";
+import { Notifications, GiftReveal, useWrappedGifts } from "./Notifications";
 import { Swap } from "./Swap";
 import { Send, Investment } from "./Payments";
 import { Pools } from "./Pools";
 import { ConversationProvider } from "./Conversation";
-import { Ask, Orders } from "./Ask";
+import { Ask } from "./Ask";
 import { Explore } from "./Explore";
 import { Onboarding } from "./Onboarding";
 import { DiscoveryProvider } from "./Discovery";
@@ -54,7 +57,9 @@ const currentSection: Record<Destination["page"], Section> = {
   contacts: "home",
   send: "home",
   gift: "home",
-  activity: "home",
+  notifications: "home",
+  unwrap: "home",
+  diary: "home",
   swap: "invest",
   coin: "invest",
   invest: "invest",
@@ -62,7 +67,6 @@ const currentSection: Record<Destination["page"], Section> = {
   poolBrief: "agent",
   patungan: "patungan",
   agent: "agent",
-  orders: "agent",
   analysis: "agent",
 };
 
@@ -77,6 +81,7 @@ export function Shell({
   const entry = <Entry switchLanguage={switchLanguage} id={id} />;
   return (
     <language.Provider value={id}>
+      <CallLock />
       <AppNavigation initial={initial}>
         {guest || !process.env.NEXT_PUBLIC_PRIVY_APP_ID ? (
           <GuestSession>{entry}</GuestSession>
@@ -115,6 +120,7 @@ function AppShell({ id, switchLanguage }: FrameProps) {
   const names = sectionNames(id);
   const theme = useAppTheme();
   const root = view.page === current && !("id" in view && view.id);
+  const gifts = useWrappedGifts();
   useLayoutEffect(() => {
     scroller.current?.scrollTo(0, window.history.state?.scrollOffset ?? 0);
   }, [view, scroller]);
@@ -142,8 +148,21 @@ function AppShell({ id, switchLanguage }: FrameProps) {
                   {id ? "Masuk" : "Sign in"}
                 </button>
               ) : (
-                <Go to="activity" aria-label={id ? "Aktivitas" : "Activity"}>
-                  <History size={21} />
+                <Go
+                  to="notifications"
+                  aria-label={
+                    (id ? "Notifikasi" : "Notifications") +
+                    (gifts
+                      ? id
+                        ? `, ${gifts} hadiah baru`
+                        : `, ${gifts} new gift${gifts > 1 ? "s" : ""}`
+                      : "")
+                  }
+                >
+                  <span className="bell">
+                    <Bell size={21} />
+                    {gifts > 0 && <span className="bell-dot" />}
+                  </span>
                 </Go>
               )}
               {view.page !== "settings" && (
@@ -199,8 +218,12 @@ function Content({
       return <Preferences switchLanguage={switchLanguage} />;
     case "contacts":
       return <Contacts address={view.address} />;
-    case "activity":
-      return <ActivityFeed />;
+    case "diary":
+      return <DiaryScreen />;
+    case "notifications":
+      return <Notifications />;
+    case "unwrap":
+      return <GiftReveal id={view.id} />;
     case "receive":
       return <Receive />;
     case "send":
@@ -215,8 +238,6 @@ function Content({
       return <Pools id={view.id} />;
     case "agent":
       return <Ask />;
-    case "orders":
-      return <Orders />;
     case "coin":
     case "analysis":
       return <CoinScreen id={view.id} analysis={view.page === "analysis"} />;

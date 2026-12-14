@@ -5,11 +5,11 @@ Keep the recording under three minutes. Use accounts whose owners have agreed to
 | Time | Screen | Action |
 | --- | --- | --- |
 | 0:00–0:20 | Markets | Change from SOL to USDC. Show the rupiah value, update time and CoinGecko attribution. Switch to Bahasa Indonesia. |
-| 0:20–0:45 | Wallet | Sign in and claim an @handle. Slide to Balanced, open SOL and tap Ask conSOLe. Follow up with GT score, then open Full analysis. |
+| 0:20–0:45 | Wallet | Sign in and claim an @handle. Slide to Balanced, open SOL and tap Ask conSOLe. Ask a follow-up such as “Is it safe?”, then open Full analysis. |
 | 0:45–1:10 | Send | Resolve a friend's handle, enter a rupiah amount and inspect the full destination, token amount and fee. |
 | 1:10–1:45 | Patungan | With deployed escrow, create a shared gift goal, invite a friend and show the fixed USDC target. Demonstrate a contribution and release only when eligible. |
 | 1:45–2:05 | Gift | Choose an eligible asset and wallet. Show how a purchase and a gift require separate approval. |
-| 2:05–2:45 | Ask | Enter “Beli bitcoin 200 ribu, jual kalau naik 10%”. If below the minimum, show the explanation. Review the order and vault terms. Show the second signature only after an approved purchase. |
+| 2:05–2:45 | Ask | Enter “Tukar 5 USDC ke SOL”. Read the reply, review the swap card and sign it. Then ask “Jual kalau naik 10%” to show that price targets are declined. |
 | 2:45–2:55 | Activity | Open the receipt or order state and show its source. |
 
 For a guest walkthrough, skip the handle, choose a mode and open Wallet. Try **Ask → What is the price of SOL? → Find pools**. Open a result to inspect the pair and its liquidity. In **Invest → Pools**, tap **All DEXs** to filter by venue. Use **Settings → Market mode** to compare Safe and Degen. End with the pool address and external deposit link.
