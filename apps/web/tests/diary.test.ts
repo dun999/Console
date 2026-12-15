@@ -78,6 +78,10 @@ it.skipIf(!url)(
     vi.spyOn(prices, "currentPrice").mockResolvedValue(quote);
     vi.spyOn(chain, "inspect").mockResolvedValue({ fee: 5000, debit: 5000 });
     vi.spyOn(chain.rpc(), "sendRawTransaction").mockResolvedValue(signature);
+    vi.spyOn(chain.rpc(), "isBlockhashValid").mockResolvedValue({
+      context: { slot: 1 },
+      value: true,
+    });
     vi.spyOn(chain.rpc(), "confirmTransaction").mockResolvedValue({
       context: { slot: 1 },
       value: { err: null },

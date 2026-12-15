@@ -221,7 +221,7 @@ export function Send({
             {t("Recipient", "Penerima")}
             <input
               required
-              placeholder={gift ? "@handle" : "@handle, .sol, address"}
+              placeholder={gift ? "@handle" : "@handle, .sns, address"}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />

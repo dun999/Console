@@ -18,10 +18,18 @@ export async function recipient(m: Member, query: string) {
   const addressPattern = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
   let address: string | undefined;
   if (addressPattern.test(name)) address = name;
-  else if (name.endsWith(".sol")) {
-    address = await resolve(rpc(), name.replace(/^@/, ""))
+  else if (/\.sns$/i.test(name)) {
+    address = await resolve(rpc(), name.replace(/^@/, "").toLowerCase())
       .then((p) => p.toBase58())
       .catch(() => undefined);
+  } else if (/\.sol$/i.test(name)) {
+    // SNS moved to .sns. Past its cutoff slot the SDK rejects .sol, which may
+    // later resolve elsewhere, so never map it to .sns without the user.
+    throw new Problem(
+      "Solana names now end in .sns. Try " +
+        name.replace(/^@/, "").replace(/\.sol$/i, ".sns") +
+        " and check the address before sending.",
+    );
   } else {
     if (!name.startsWith("@")) {
       const hits = await rows<{ address: string }>(

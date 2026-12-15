@@ -19,6 +19,16 @@ import { digest, hasSignature } from "../lib/server/operations";
 import { authenticate, allowedRegion } from "../lib/server/auth";
 import { recipient } from "../lib/server/contacts";
 import { vi } from "vitest";
+vi.mock("maxmind", () => ({
+  validate: (ip: string) => /^\d+\.\d+\.\d+\.\d+$/.test(ip),
+  open: async () => ({
+    get: (ip: string) =>
+      ({
+        "203.0.113.7": { country: { iso_code: "ID" } },
+        "198.51.100.9": { country: { iso_code: "US" } },
+      })[ip] ?? null,
+  }),
+}));
 describe("Amounts", () => {
   it("uses Indonesian separators", () =>
     expect(money(1234567)).toBe("Rp1.234.567"));
@@ -55,11 +65,11 @@ describe("Identity", () => {
       authenticate(new Request("http://localhost/"), true),
     ).rejects.toMatchObject({ status: 401 });
   });
-  it("denies missing regions and excluded regions", () => {
+  it("denies missing regions and excluded regions", async () => {
     vi.stubEnv("VERCEL", "1");
     for (const country of ["US", "CA", "GB", "AU", "IR", "", "invalid"])
       expect(
-        allowedRegion(
+        await allowedRegion(
           new Request("https://example.org", {
             headers: { "x-vercel-ip-country": country },
           }),
@@ -67,11 +77,41 @@ describe("Identity", () => {
       ).toBe(false);
     vi.unstubAllEnvs();
   });
-  it("ignores the development region setting in a production build", () => {
+  it("ignores the development region setting in a production build", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("VERCEL", undefined);
     vi.stubEnv("LOCAL_TEST_COUNTRY", "ID");
-    expect(allowedRegion(new Request("https://example.org"))).toBe(false);
+    expect(await allowedRegion(new Request("https://example.org"))).toBe(false);
+    vi.unstubAllEnvs();
+  });
+  it("reads the country from the IP database off Vercel", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL", undefined);
+    vi.stubEnv("GEOIP_COUNTRY_DB", "/srv/geo/country.mmdb");
+    const from = (ip?: string) =>
+      allowedRegion(
+        new Request("https://example.org", {
+          headers: ip ? { "x-real-ip": ip } : {},
+        }),
+      );
+    expect(await from("203.0.113.7")).toBe(true);
+    expect(await from("198.51.100.9")).toBe(false);
+    expect(await from("192.0.2.1")).toBe(false);
+    expect(await from("not-an-ip")).toBe(false);
+    expect(await from()).toBe(false);
+    vi.unstubAllEnvs();
+  });
+  it("ignores X-Real-IP without an IP database", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL", undefined);
+    vi.stubEnv("GEOIP_COUNTRY_DB", undefined);
+    expect(
+      await allowedRegion(
+        new Request("https://example.org", {
+          headers: { "x-real-ip": "203.0.113.7" },
+        }),
+      ),
+    ).toBe(false);
     vi.unstubAllEnvs();
   });
   it("rejects an invalid base58 wallet before looking up transactions", async () => {
@@ -84,6 +124,19 @@ describe("Identity", () => {
     };
     await expect(recipient(m, "z".repeat(44))).rejects.toMatchObject({
       status: 400,
+    });
+  });
+  it("points legacy .sol names to .sns instead of guessing an owner", async () => {
+    const m = {
+      id: "member",
+      handle: null,
+      address: "sender",
+      currency: "idr",
+      eligible: false,
+    };
+    await expect(recipient(m, "@Toly.SOL")).rejects.toMatchObject({
+      status: 400,
+      message: expect.stringContaining("Try Toly.sns"),
     });
   });
   it("binds signatures to exact transaction messages", () => {

@@ -8,6 +8,7 @@ import {
   preferences,
   available,
   allowedRegion,
+  geoip,
   type Member,
 } from "@/lib/server/auth";
 import { Problem } from "@/lib/server/errors";
@@ -72,7 +73,7 @@ async function run(req: NextRequest, path: string) {
     return reconcile();
   }
   const member = await authenticate(req, route === "POST me");
-  const region = allowedRegion(req);
+  const region = await allowedRegion(req);
   const m: Member = { ...member, eligible: region && member.eligible };
   const query = (key: string) => req.nextUrl.searchParams.get(key) ?? "";
   if (route === "POST me")
@@ -83,6 +84,7 @@ async function run(req: NextRequest, path: string) {
       currency: m.currency,
       stocks: m.eligible,
       region,
+      geoip: region && geoip(),
     };
   await limit(
     m.id,

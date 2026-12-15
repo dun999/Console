@@ -16,6 +16,8 @@ import { type Me } from "@arunika/shared";
 const url =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL ||
   "https://api.mainnet-beta.solana.com";
+// An HTTP-only proxy such as /api/rpc has no WebSocket, so allow a separate one.
+const ws = process.env.NEXT_PUBLIC_SOLANA_WS_URL || url.replace(/^http/, "ws");
 const connectors = toSolanaWalletConnectors();
 type AuthProps = { children: ReactNode; signIn: boolean };
 function Connected({ children, signIn }: AuthProps) {
@@ -134,9 +136,7 @@ export default function Auth(props: AuthProps) {
           rpcs: {
             "solana:mainnet": {
               rpc: createSolanaRpc(url),
-              rpcSubscriptions: createSolanaRpcSubscriptions(
-                url.replace(/^http/, "ws"),
-              ),
+              rpcSubscriptions: createSolanaRpcSubscriptions(ws),
             },
           },
         },

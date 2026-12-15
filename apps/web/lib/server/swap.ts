@@ -108,15 +108,17 @@ async function swapQuote(request: unknown, member?: Member) {
     slippageBps,
   });
   const output = displayUnits(route.outAmount, receive.decimals);
+  // The least this swap may return, even after the order is rebuilt at signing.
+  const floor = (route.outAmount * BigInt(10000 - slippageBps)) / 10000n;
   const quote = {
     output: output.toFixed(),
-    minimum: displayUnits(route.minimum, receive.decimals).toFixed(),
+    minimum: displayUnits(floor, receive.decimals).toFixed(),
     rate: output.div(new Decimal(amount)).toSignificantDigits(7).toFixed(),
     feeBps: route.feeBps,
-    slippageBps: route.slippageBps,
+    slippageBps,
     venues: route.venues,
   };
-  return { route, quote, pay, receive, amount, asset };
+  return { route, quote, pay, receive, amount, asset, raw, floor };
 }
 
 export async function previewSwap(request: unknown) {
@@ -133,6 +135,8 @@ export async function prepareSwap(member: Member, request: unknown) {
     receive,
     amount,
     asset,
+    raw,
+    floor,
   } = await swapQuote(request, member);
   if (!route.transaction)
     throw new Problem("No executable route. Check funds and try again.", 409);
@@ -180,6 +184,15 @@ export async function prepareSwap(member: Member, request: unknown) {
       : undefined,
     outputMint: receive.mint,
     swapId: route.swapId,
+    leg: route.swapId
+      ? {
+          inputMint: pay.mint,
+          outputMint: receive.mint,
+          amount: raw.toString(),
+          slippageBps,
+          floor: floor.toString(),
+        }
+      : undefined,
     fill: route.fill,
   });
 }

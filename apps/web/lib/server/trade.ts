@@ -60,12 +60,13 @@ export async function quoteSwap(m: Member, trade: ManualTrade | PlannedTrade) {
   const mint = token.mint.toBase58();
   const inputMint = buy ? usdc : mint,
     outputMint = buy ? mint : usdc;
+  const slippageBps = 100;
   const quote = await order({
     inputMint,
     outputMint,
     amount: raw,
     taker: m.address,
-    slippageBps: 100,
+    slippageBps,
   });
   if (!quote.transaction)
     throw new Problem("No executable route. Check funds and try again.", 409);
@@ -84,6 +85,13 @@ export async function quoteSwap(m: Member, trade: ManualTrade | PlannedTrade) {
     )
   )
     throw new Problem("Prices look off. Try again in a minute.");
+  // The least this swap may return, even after the order is rebuilt at signing.
+  const floor = (quote.outAmount * BigInt(10000 - slippageBps)) / 10000n;
+  const least = buy
+    ? displayUnits(floor, token.decimals, token.multiplier).toFixed() +
+      " " +
+      token.symbol
+    : displayUnits(floor, 6).toFixed() + " USDC";
   return prepare(m, quote.transaction, {
     kind: "swap",
     title: buy ? "Review purchase" : "Review sale",
@@ -92,14 +100,25 @@ export async function quoteSwap(m: Member, trade: ManualTrade | PlannedTrade) {
       : tokens + " " + token.symbol + " → ≈ " + cash + " USDC",
     note:
       money(Number(cash) * stable.value, currency) +
+      " · Minimum " +
+      least +
       " · " +
-      quote.slippageBps / 100 +
+      slippageBps / 100 +
       "% slippage limit · " +
       (quote.feeBps ?? 0) / 100 +
       "% swap fee",
     at: price.lastUpdatedAt,
     live: { id: asset, symbol: token.symbol, currency, price: price.value },
     swapId: quote.swapId,
+    leg: quote.swapId
+      ? {
+          inputMint,
+          outputMint,
+          amount: raw.toString(),
+          slippageBps,
+          floor: floor.toString(),
+        }
+      : undefined,
     fill: quote.fill,
     outputMint,
     stock: token.stock,

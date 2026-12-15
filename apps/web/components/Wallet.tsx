@@ -363,6 +363,14 @@ export function Preferences({
           >
             {t("Restrictions", "Pembatasan")}
           </a>
+          {me.geoip && (
+            <>
+              {" · "}
+              <a href="https://db-ip.com" target="_blank" rel="noreferrer">
+                {t("IP Geolocation by DB-IP", "Geolokasi IP oleh DB-IP")}
+              </a>
+            </>
+          )}
         </label>
       )}
       {(error || act.error) && <Status error={error || act.error} />}
@@ -420,7 +428,7 @@ export function Contacts({ address = "" }: { address?: string }) {
           />
         </label>
         <label>
-          {t("Handle, .sol or address", "Nama, .sol atau alamat")}
+          {t("Handle, .sns or address", "Nama, .sns atau alamat")}
           <input required value={query} onChange={(e) => set(e.target.value)} />
         </label>
         {guest ? (
@@ -438,7 +446,7 @@ export function Contacts({ address = "" }: { address?: string }) {
         <div key={c.address} className="spread row">
           <Go to={{ page: "send", address: c.address }}>
             {c.label}
-            <small>{c.sns || short(c.address)}</small>
+            <small>{c.sns ? c.sns + ".sns" : short(c.address)}</small>
           </Go>
           <div className="inline">
             <button

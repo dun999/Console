@@ -1,4 +1,5 @@
 import { PrivyClient } from "@privy-io/node";
+import { open, validate, type CountryResponse, type Reader } from "maxmind";
 import { z } from "zod";
 import { handleSchema, modes, type Mode } from "@arunika/shared";
 import { one, sql } from "./db";
@@ -49,10 +50,32 @@ const excluded = new Set(
     " ",
   ),
 );
-export function allowedRegion(request: Request) {
+// Off Vercel, GEOIP_COUNTRY_DB names a country .mmdb file (DB-IP Lite or
+// GeoLite2). Use it only behind a proxy that overwrites X-Real-IP with the
+// client address; otherwise visitors could pick their own country.
+export const geoip = () =>
+  !process.env.VERCEL && !!process.env.GEOIP_COUNTRY_DB;
+let geo: { opened: number; reader: Promise<Reader<CountryResponse>> } | null =
+  null;
+async function lookupCountry(ip: string | null) {
+  const file = process.env.GEOIP_COUNTRY_DB;
+  if (!file || !ip || !validate(ip)) return null;
+  // Reopen a few times a day so the monthly database refresh is picked up.
+  if (!geo || Date.now() - geo.opened > 6 * 3600_000)
+    geo = { opened: Date.now(), reader: open<CountryResponse>(file) };
+  try {
+    return (await geo.reader).get(ip)?.country?.iso_code ?? null;
+  } catch {
+    geo = null;
+    return null;
+  }
+}
+export async function allowedRegion(request: Request) {
   const country = process.env.VERCEL
     ? request.headers.get("x-vercel-ip-country")
-    : process.env.NODE_ENV === "development" && process.env.LOCAL_TEST_COUNTRY;
+    : process.env.NODE_ENV === "development" && process.env.LOCAL_TEST_COUNTRY
+      ? process.env.LOCAL_TEST_COUNTRY
+      : geoip() && (await lookupCountry(request.headers.get("x-real-ip")));
   return (
     !!country &&
     /^[a-z]{2}$/i.test(country) &&

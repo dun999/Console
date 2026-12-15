@@ -133,6 +133,8 @@ export type Me = {
   currency: string;
   stocks: boolean;
   region: boolean;
+  // True when the region came from the server's IP database (needs attribution).
+  geoip?: boolean;
 };
 export type Contact = {
   label: string;

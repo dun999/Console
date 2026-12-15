@@ -199,13 +199,13 @@ const usd = (n: number) => formatPrice(n, "usd");
 export function typedByUser(typed: string, target: string) {
   const value = target.trim();
   // A whole word the user typed: "@abi" never matches "@abian", and "abian"
-  // never matches "abian.sol". A sentence's final period is allowed.
-  // Handles and .sol names ignore case. Wallet addresses do not.
+  // never matches "abian.sns". A sentence's final period is allowed.
+  // Handles and .sns names ignore case. Wallet addresses do not.
   const pattern = new RegExp(
     "(^|[^\\w@.])" +
       value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
       "(?!\\w|\\.\\w)",
-    /^@|\.sol$/i.test(value) ? "i" : "",
+    /^@|\.(sns|sol)$/i.test(value) ? "i" : "",
   );
   if (!value || !pattern.test(typed))
     throw new Problem(
@@ -615,7 +615,7 @@ const tools: Tool[] = [
   ),
   tool(
     "draft_payment",
-    "Draft a payment for review. send moves SOL or USDC to an @handle, .sol name or wallet address. gift sends to a conSOLe @handle only, who reveals it from notifications, and may buy another listed asset for them.",
+    "Draft a payment for review. send moves SOL or USDC to an @handle, .sns name or wallet address. gift sends to a conSOLe @handle only, who reveals it from notifications, and may buy another listed asset for them.",
     z.object({
       kind: z.enum(["send", "gift"]),
       to: z.string().trim().min(2).max(100),

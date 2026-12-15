@@ -23,7 +23,8 @@ export async function jupiter<T>(
   if (!response.ok)
     throw new Problem(
       "No swap route for this pair right now. Check the amount and try again.",
-      response.status === 429 ? 429 : 409,
+      // 5xx means Jupiter may still have acted on the request.
+      response.status === 429 ? 429 : response.status >= 500 ? 502 : 409,
     );
   return schema.parse(await response.json());
 }

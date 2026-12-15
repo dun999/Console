@@ -148,10 +148,11 @@ describe("Ask agent", () => {
 
 describe("recipient guard", () => {
   const typed =
-    "Send $2 to @Abian. Also pay abian.sol and 9VpXqprp6SvcbMc2sANkkWfWMV1xvLw5GS7B8T5zdvh1";
+    "Send $2 to @Abian. Also pay abian.sol, Budi.SNS and 9VpXqprp6SvcbMc2sANkkWfWMV1xvLw5GS7B8T5zdvh1";
   it.each([
     "@abian",
     "abian.sol",
+    "budi.sns",
     "9VpXqprp6SvcbMc2sANkkWfWMV1xvLw5GS7B8T5zdvh1",
   ])("accepts %s exactly as typed", (to) =>
     expect(typedByUser(typed, to)).toBe(to),
@@ -160,6 +161,8 @@ describe("recipient guard", () => {
     "@abi",
     "abian",
     "@abian.sol",
+    "budi",
+    "abian.sns",
     "9vpxqprp6svcbmc2sanKKWfWMV1xvLw5GS7B8T5zdvh1",
     "9VpXqprp6SvcbMc2sANkkWfWMV1xvLw5GS7B8T5zdvh",
     "",

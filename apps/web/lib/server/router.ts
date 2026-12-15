@@ -2,7 +2,12 @@ import "server-only";
 import { z } from "zod";
 import Decimal from "decimal.js";
 import bs58 from "bs58";
-import { Keypair, SystemProgram, VersionedTransaction } from "@solana/web3.js";
+import {
+  Keypair,
+  SendTransactionError,
+  SystemProgram,
+  VersionedTransaction,
+} from "@solana/web3.js";
 import {
   createAssociatedTokenAccountIdempotentInstruction,
   createTransferCheckedInstruction,
@@ -12,7 +17,7 @@ import { mainnetUsdc, sol, usdc } from "@arunika/shared";
 import { balance, key, mintDetails, rpc, unsigned } from "./chain";
 import { currentPrice } from "./price";
 import { jupiter } from "./jupiter";
-import { Problem } from "./errors";
+import { NotSent, Problem } from "./errors";
 
 // One swap leg in base units. A taker turns the quote into a signable transaction.
 export type Leg = {
@@ -234,11 +239,13 @@ export async function supports(mint: string) {
 export async function send(raw: Uint8Array) {
   try {
     return await rpc().sendRawTransaction(raw, { maxRetries: 2 });
-  } catch {
-    throw new Problem(
-      "Solana did not accept this transaction. It may have expired. Start again.",
-      409,
-    );
+  } catch (e) {
+    // The RPC answered with a refusal. A network error leaves the outcome unknown.
+    if (e instanceof SendTransactionError)
+      throw new NotSent(
+        "Solana did not accept this transaction, and nothing was sent. Confirm again to retry.",
+      );
+    throw e;
   }
 }
 export async function settle(signed: string, fill: Fill) {
@@ -252,7 +259,9 @@ export async function settle(signed: string, fill: Fill) {
   const signature = await send(tx.serialize());
   const result = await rpc().confirmTransaction(signature, "confirmed");
   if (result.value.err)
-    throw new Problem("The transaction failed on Solana.", 409);
+    throw new NotSent(
+      "It failed on Solana, so only the network fee was charged. Confirm again to retry.",
+    );
   return {
     signature,
     totalInputAmount: fill.input,

@@ -58,7 +58,10 @@ export function ReviewScreen({
         {tx.error && <Status error={tx.error} />}
         <button disabled={tx.busy} className="button" onClick={tx.sign}>
           {tx.busy
-            ? t("Waiting for confirmation…", "Menunggu konfirmasi…")
+            ? t(
+                "Approve in the wallet, then press Close to send",
+                "Setujui di wallet, lalu tekan Close untuk mengirim",
+              )
             : t("Confirm and sign", "Konfirmasi dan tanda tangani")}
         </button>
         <button disabled={tx.busy} onClick={tx.back}>
