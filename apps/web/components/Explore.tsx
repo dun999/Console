@@ -425,8 +425,8 @@ export function Explore() {
               )
             : mode === "balanced"
               ? t(
-                  "Solana · Top 25 by market cap · No meme coins",
-                  "Solana · 25 terbesar menurut kapitalisasi · Tanpa koin meme",
+                  "Solana · Top 25 by market cap · No meme coins or extra stablecoins",
+                  "Solana · 25 terbesar menurut kapitalisasi · Tanpa koin meme atau stablecoin tambahan",
                 )
               : t(
                   "Solana · Verify the mint before trading",

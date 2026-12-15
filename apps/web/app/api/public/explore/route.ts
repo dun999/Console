@@ -18,7 +18,7 @@ import {
   poolPage,
   tokenSecurity,
 } from "@/lib/server/dex";
-import { Problem } from "@/lib/server/errors";
+import { Problem, problemResponse } from "@/lib/server/errors";
 import { prices } from "@/lib/server/price";
 
 const input = z
@@ -118,8 +118,7 @@ export async function GET(request: Request) {
       headers: { "Cache-Control": "public, max-age=30, s-maxage=60" },
     });
   } catch (error) {
-    if (error instanceof Problem)
-      return Response.json({ error: error.message }, { status: error.status });
+    if (error instanceof Problem) return problemResponse(error);
     return Response.json(
       { error: "Market data unavailable." },
       { status: 503 },

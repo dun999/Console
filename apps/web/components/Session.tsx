@@ -85,7 +85,7 @@ export function Status({
         : error
           ? String(error)
           : t("Loading…", "Memuat…")}{" "}
-      {error && retry ? (
+      {error && retry && !(error as { final?: boolean }).final ? (
         <button onClick={retry} type="button">
           {t("Retry", "Coba lagi")}
         </button>

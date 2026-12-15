@@ -1,24 +1,42 @@
 import "server-only";
 import { z } from "zod";
 import type { Mode } from "../explore";
-import { gecko } from "./price";
+import { gecko, keyedPrices } from "./price";
+import snapshot from "./category-snapshot.json";
 
 const ids = z.array(z.object({ id: z.string() }));
+// Pages of 250 coins read per category. scripts/category-snapshot.mjs saves
+// the same pages to category-snapshot.json.
+const pages = {
+  "meme-token": 4,
+  "solana-meme-coins": 2,
+  stablecoins: 1,
+  "tokenized-products": 1,
+} as const;
+type Category = keyof typeof pages;
+const saved: Record<Category, string[]> = snapshot.categories;
 
-// Members of a CoinGecko category, largest market cap first.
-async function members(category: string, pages: number) {
+// Members of a CoinGecko category, largest market cap first. Without a key the
+// saved lists stand in, so the small keyless allowance goes to prices. With a
+// key they are the fallback when CoinGecko fails.
+async function members(category: Category) {
+  if (!keyedPrices) return new Set(saved[category]);
   const found = new Set<string>();
-  for (let page = 1; page <= pages; page++) {
-    const list = await gecko(
-      "coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&category=" +
-        category +
-        "&page=" +
-        page,
-      ids,
-      21600,
-    );
-    for (const { id } of list) found.add(id);
-    if (list.length < 250) break;
+  try {
+    for (let page = 1; page <= pages[category]; page++) {
+      const list = await gecko(
+        "coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&category=" +
+          category +
+          "&page=" +
+          page,
+        ids,
+        21600,
+      );
+      for (const { id } of list) found.add(id);
+      if (list.length < 250) break;
+    }
+  } catch {
+    return new Set(saved[category]);
   }
   return found;
 }
@@ -26,22 +44,21 @@ async function members(category: string, pages: number) {
 // Meme coins never appear as suggestions in Safe or Balanced mode.
 export async function memeCoins() {
   const [all, solana] = await Promise.all([
-    members("meme-token", 4),
-    members("solana-meme-coins", 2),
+    members("meme-token"),
+    members("solana-meme-coins"),
   ]);
   return new Set([...all, ...solana]);
 }
 
-// Safe mode lists crypto, not stablecoins or tokenized funds. USDC and USDT
-// stay because they are the app's cash assets.
+// Safe and Balanced list crypto, not meme coins, stablecoins or tokenized
+// funds. USDC and USDT stay because they are the app's cash assets.
 const cash = new Set(["usd-coin", "tether"]);
 export async function hiddenIn(mode: Mode): Promise<Set<string>> {
   if (mode === "degen") return new Set();
-  const memes = await memeCoins();
-  if (mode === "balanced") return memes;
-  const [stable, tokenized] = await Promise.all([
-    members("stablecoins", 1),
-    members("tokenized-products", 1),
+  const [memes, stable, tokenized] = await Promise.all([
+    memeCoins(),
+    members("stablecoins"),
+    members("tokenized-products"),
   ]);
   return new Set(
     [...memes, ...stable, ...tokenized].filter((id) => !cash.has(id)),

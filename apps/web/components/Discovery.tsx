@@ -76,6 +76,20 @@ type Topic =
   | "poolHistory"
   | "liquidity"
   | "quotes";
+// CoinGecko throttling clears on its own, so the screen retries after
+// retryAfter seconds. A missing CoinGecko key does not, so it is final.
+export class MarketError extends Error {
+  constructor(
+    message: string,
+    public retryAfter?: number,
+    public final = false,
+  ) {
+    super(message);
+  }
+}
+const retries = (error: Error) =>
+  error instanceof MarketError && !!error.retryAfter;
+
 export function useMarket<T>(
   topic: Topic,
   params: Record<string, string> | null,
@@ -87,16 +101,48 @@ export function useMarket<T>(
       : null,
     async (url: string) => {
       const response = await fetch(url);
-      if (!response.ok)
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as {
+          code?: string;
+          retryAfter?: number;
+        };
+        if (body.code === "needs-key")
+          throw new MarketError(
+            t(
+              "Needs a CoinGecko API key. A free Demo key turns this on.",
+              "Butuh kunci API CoinGecko. Kunci Demo gratis bisa mengaktifkannya.",
+            ),
+            undefined,
+            true,
+          );
+        if (body.retryAfter)
+          throw new MarketError(
+            t(
+              "CoinGecko is busy. Retrying shortly…",
+              "CoinGecko sedang sibuk. Mencoba lagi sebentar…",
+            ),
+            body.retryAfter,
+          );
         throw new Error(
           response.status === 429
             ? t("Please try again in a minute.", "Coba lagi dalam satu menit.")
             : t("Data unavailable right now.", "Data belum tersedia."),
         );
+      }
       return response.json();
     },
     {
-      shouldRetryOnError: false,
+      shouldRetryOnError: retries,
+      // Spread the retries so screens waiting on the same block do not all
+      // reach CoinGecko in the same second.
+      onErrorRetry: (error, _key, _config, revalidate, { retryCount }) => {
+        if (!(error instanceof MarketError) || !error.retryAfter) return;
+        if (retryCount > 10) return;
+        setTimeout(
+          () => revalidate({ retryCount }),
+          (error.retryAfter + 1 + Math.random() * 4) * 1000,
+        );
+      },
       dedupingInterval: 30000,
       refreshInterval: [
         "coin",

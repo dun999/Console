@@ -1022,7 +1022,10 @@ export async function chat(
 ): Promise<ChatReply> {
   const req = request.parse(body);
   if (!agentConfigured())
-    throw new Problem("Ask needs an AI model. Set OPENROUTER_API_KEY.", 503);
+    throw new Problem(
+      "Ask needs an AI model. Set OPENROUTER_API_KEY or ANTHROPIC_API_KEY on the server.",
+      503,
+    );
   // Merge consecutive turns from one side, which some providers reject.
   const history: ChatMessage[] = [];
   for (const msg of req.messages) {

@@ -56,6 +56,12 @@
   color: var(--muted);
   text-wrap: pretty;
 }
+.chat-intro .chat-setup {
+  color: inherit;
+  background: var(--tint);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
 .chat-examples {
   margin-top: clamp(18px, 4dvh, 40px);
   display: grid;

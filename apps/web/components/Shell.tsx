@@ -5,6 +5,7 @@ import { useLayoutEffect, type CSSProperties } from "react";
 import { Brand, useLanguage, language } from "./Common";
 import { ThemeProvider, useAppTheme } from "./Theme";
 import { CallLock } from "./CallLock";
+import { Contained } from "./Contained";
 import { DiaryScreen } from "./Diary";
 import { LearnScreen } from "./Learn";
 import { GuestSession } from "./Guest";
@@ -24,7 +25,7 @@ import { Swap } from "./Swap";
 import { Send, Investment } from "./Payments";
 import { Pools } from "./Pools";
 import { ConversationProvider } from "./Conversation";
-import { Ask } from "./Ask";
+import { Ask, AskReady } from "./Ask";
 import { Explore } from "./Explore";
 import { Onboarding } from "./Onboarding";
 import { DiscoveryProvider } from "./Discovery";
@@ -76,10 +77,12 @@ export function Shell({
   initial,
   guest,
   entryMode,
+  askReady,
 }: {
   initial: Destination;
   guest: boolean;
   entryMode?: "guest" | "signin";
+  askReady: boolean;
 }) {
   const { id, switchLanguage } = useLanguage();
   const entry = (
@@ -91,15 +94,17 @@ export function Shell({
   );
   return (
     <language.Provider value={id}>
-      <CallLock />
-      <AppNavigation initial={initial}>
-        {(guest && entryMode !== "signin") ||
-        !process.env.NEXT_PUBLIC_PRIVY_APP_ID ? (
-          <GuestSession>{entry}</GuestSession>
-        ) : (
-          <Auth signIn={entryMode === "signin"}>{entry}</Auth>
-        )}
-      </AppNavigation>
+      <AskReady.Provider value={askReady}>
+        <CallLock />
+        <AppNavigation initial={initial}>
+          {(guest && entryMode !== "signin") ||
+          !process.env.NEXT_PUBLIC_PRIVY_APP_ID ? (
+            <GuestSession>{entry}</GuestSession>
+          ) : (
+            <Auth signIn={entryMode === "signin"}>{entry}</Auth>
+          )}
+        </AppNavigation>
+      </AskReady.Provider>
     </language.Provider>
   );
 }
@@ -197,7 +202,18 @@ function AppShell({ id, switchLanguage }: FrameProps) {
           className="screen"
           data-depth={returning ? "return" : root ? "tab" : "detail"}
         >
-          <Content view={view} switchLanguage={switchLanguage} />
+          <Contained
+            fallback={
+              <p role="alert" className="status">
+                {id ? "Layar ini gagal dimuat." : "This screen couldn’t load."}{" "}
+                <button type="button" onClick={() => window.location.reload()}>
+                  {id ? "Muat ulang" : "Reload"}
+                </button>
+              </p>
+            }
+          >
+            <Content view={view} switchLanguage={switchLanguage} />
+          </Contained>
         </main>
       </div>
       <nav

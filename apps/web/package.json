@@ -9,7 +9,8 @@
     "test": "vitest run",
     "lint": "eslint app components lib tests",
     "e2e": "playwright test",
-    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs"
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "categories:snapshot": "node --env-file-if-exists=.env.local scripts/category-snapshot.mjs"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.0",

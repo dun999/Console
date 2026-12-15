@@ -117,7 +117,9 @@ export function tokenContract(
 }
 
 async function solanaMarkets(currency: string, mode: Mode, page = 1) {
-  const count = mode === "degen" ? 25 : 50;
+  // Safe and Balanced hide stablecoins, funds and meme coins, so they rank
+  // from a wider window to fill their 10 or 25 places in a single request.
+  const count = mode === "degen" ? 25 : 100;
   const [markets, directory, hidden] = await Promise.all([
     quotes(currency, {
       category: "solana-ecosystem",

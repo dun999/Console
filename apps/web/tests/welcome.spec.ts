@@ -26,8 +26,14 @@ async function stubChat(
   });
   return sent;
 }
+// Live CoinGecko data for stubs. A refused request fails here with its reason
+// instead of handing an error body to the screen under test.
 const publicData = (page: Page, query: string) =>
-  page.request.get("/api/public/explore?" + query).then((r) => r.json());
+  page.request.get("/api/public/explore?" + query).then(async (r) => {
+    if (!r.ok())
+      throw new Error(`${query} returned ${r.status()}: ${await r.text()}`);
+    return r.json();
+  });
 
 for (const width of [320, 390, 768, 1440, 1920])
   test("Market selector and layout at " + width, async ({ page }) => {
@@ -406,12 +412,13 @@ test("discovery modes, token brief and DEX research work before sign-in", async 
   await expect(page.locator(".mode-label")).toHaveText("Balanced");
   await expect(modeButton).toHaveCount(0);
   await expect(tokens).toHaveCount(25, { timeout: 12000 });
+  // Safe keeps the first 10 Solana coins after its filters, Balanced 25.
   await changeMode("Safe");
-  await expect(tokens).toHaveCount(3);
+  await expect(tokens).toHaveCount(10);
   await page.reload();
   await expect(page.locator(".mode-label")).toHaveText("Safe");
   await expect(page.getByText("Ethereum", { exact: true })).toHaveCount(0);
-  await expect(tokens).toHaveCount(3);
+  await expect(tokens).toHaveCount(10);
   await tap("ETFs");
   await expect(tokens.filter({ hasText: "SPYX" })).toBeVisible({
     timeout: 13000,
@@ -732,20 +739,25 @@ test("wallet separates tokens and pools and keeps public lookup optional", async
                 },
               ],
             }
-          : {
-              patungan: [],
-              missing: [],
-              liquidity: [
-                {
-                  id: "test-pool",
-                  address: "pool",
-                  name: "SOL / USDC",
-                  venue: "DLMM",
-                  balance: 200,
-                  fees: 2,
-                },
-              ],
-            },
+          : section === "performance"
+            ? {
+                currency: "idr",
+                windows: [{ days: 7, then: 40000, now: 50000, change: 25 }],
+              }
+            : {
+                patungan: [],
+                missing: [],
+                liquidity: [
+                  {
+                    id: "test-pool",
+                    address: "pool",
+                    name: "SOL / USDC",
+                    venue: "DLMM",
+                    balance: 200,
+                    fees: 2,
+                  },
+                ],
+              },
     });
   });
   await preview(page);
@@ -770,7 +782,9 @@ test("wallet separates tokens and pools and keeps public lookup optional", async
   await page.getByRole("button", { name: "View portfolio" }).click();
   await expect(panel).toContainText("0.05 SOL");
   await expect(panel).not.toContainText("Meteora");
-  expect(requests).toEqual(["portfolio"]);
+  // Holdings and their 7-day change load now. Pool positions wait for Pools.
+  await expect(page.locator(".performance")).toContainText("7d");
+  expect([...requests].sort()).toEqual(["performance", "portfolio"]);
   await tab("Pools").click();
   await expect(panel).toContainText("Meteora DLMM");
   await expect(panel).not.toContainText("0.05 SOL");

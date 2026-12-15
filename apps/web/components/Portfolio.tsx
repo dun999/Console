@@ -15,6 +15,7 @@ import { Attribution, useText } from "./Common";
 import { Status, useSession } from "./Session";
 import { Go } from "./Navigation";
 import { Badge } from "./Badge";
+import { Contained } from "./Contained";
 
 function usePortfolio<T>(
   owner: string,
@@ -54,7 +55,7 @@ type WalletTab = "tokens" | "pools";
 function Change({ owner }: { owner: string }) {
   const t = useText();
   const { data } = usePortfolio<Performance>(owner, "performance");
-  if (!data?.windows.length) return null;
+  if (!data?.windows?.length) return null;
   return (
     <p
       className="performance"
@@ -288,7 +289,9 @@ export function PortfolioSections({
                 {balance}
               </h1>
               {p.total !== null && p.holdings.length > 0 && (
-                <Change owner={owner} />
+                <Contained>
+                  <Change owner={owner} />
+                </Contained>
               )}
               {p.total !== null && p.holdings.length > 0 && (
                 <Attribution at={p.at} />

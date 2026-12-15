@@ -1,5 +1,12 @@
 import { appName } from "@/lib/brand";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Go, useNavigation } from "./Navigation";
 import { Badge } from "./Badge";
 import {
@@ -23,6 +30,11 @@ import { useText, Attribution } from "./Common";
 import { useTransaction, useSession, Status } from "./Session";
 import { ReviewScreen } from "./Review";
 import { ActionPreview } from "./ActionPreview";
+import { Contained } from "./Contained";
+
+// False when the server has no AI model key. Ask then says how to turn it on.
+// The rest of the app works without it.
+export const AskReady = createContext(true);
 import { Mark } from "./Pocket";
 import { useConversation, type Reply } from "./Conversation";
 
@@ -146,10 +158,14 @@ function Answer({
         </p>
       ))}
       {coins.map((item) => (
-        <TokenCard key={item.id} item={item} single={coins.length === 1} />
+        <Contained key={item.id}>
+          <TokenCard item={item} single={coins.length === 1} />
+        </Contained>
       ))}
       {pools.map((item) => (
-        <PoolCard key={item.address} item={item} single={pools.length === 1} />
+        <Contained key={item.address}>
+          <PoolCard item={item} single={pools.length === 1} />
+        </Contained>
       ))}
       {(coins.length > 0 || pools.length > 0) && (
         <Attribution at={coins[0]?.at ?? undefined} />
@@ -179,6 +195,7 @@ function Answer({
 
 export function Ask() {
   const t = useText();
+  const ready = useContext(AskReady);
   const session = useSession();
   const { guest, api } = session;
   const { turns, send, pending, clear, finishPlan } = useConversation();
@@ -354,6 +371,14 @@ export function Ask() {
                 "Kamu meninjau dan menandatangani setiap transaksi.",
               )}
             </p>
+            {!ready && (
+              <p role="note" className="chat-setup">
+                {t(
+                  "Ask is off on this server. Add an OpenRouter or Anthropic API key to turn it on. Everything else works without it.",
+                  "Tanya nonaktif di server ini. Tambahkan kunci API OpenRouter atau Anthropic untuk mengaktifkannya. Fitur lain tetap berjalan tanpanya.",
+                )}
+              </p>
+            )}
             <div className="chat-examples">
               {examples.map(({ Icon, question }) => (
                 <button

@@ -2,11 +2,13 @@ import { one, sql } from "./db";
 import "server-only";
 import { z } from "zod";
 import { assets, type Price, quotesSchema } from "@arunika/shared";
-import { Problem, requireEnv } from "./errors";
+import { Busy, NeedsKey, Problem, requireEnv } from "./errors";
 
 type Cached = { expires: number; value: unknown };
 const cache = new Map<string, Cached>();
 let blockedUntil = 0;
+const waitSeconds = () =>
+  Math.max(1, Math.ceil((blockedUntil - Date.now()) / 1000));
 const pending = new Map<string, Promise<unknown>>();
 const plan = z
   .enum(["public", "demo", "pro"])
@@ -43,11 +45,7 @@ export async function gecko<T>(
       headers[pro ? "x-cg-pro-api-key" : "x-cg-demo-api-key"] = apiKey;
     const url =
       "https://" + (pro ? "pro-api" : "api") + ".coingecko.com/api/v3/" + path;
-    if (Date.now() < blockedUntil)
-      throw new Problem(
-        "Price requests are limited. Please retry shortly.",
-        503,
-      );
+    if (Date.now() < blockedUntil) throw new Busy(waitSeconds());
     const response = await fetch(url, {
       headers,
       cache: "no-store",
@@ -63,11 +61,11 @@ export async function gecko<T>(
         blockedUntil,
         until > Date.now() ? until : Date.now() + 60000,
       );
-      throw new Problem(
-        "Price requests are limited. Please retry shortly.",
-        503,
-      );
+      throw new Busy(waitSeconds());
     }
+    // The keyless tier refuses most onchain endpoints outright.
+    if (!apiKey && (response.status === 401 || response.status === 403))
+      throw new NeedsKey();
     if (!response.ok)
       throw new Problem("Prices are unavailable. Please retry shortly.", 503);
     const value = schema.parse(await response.json());

@@ -321,12 +321,12 @@ export function Onboarding({
     );
   const description = {
     safe: t(
-      "Top 10 coins on Solana by market cap without meme coins, tokenized stocks and ETFs, and pools with $1M+ in liquidity. All carry risk.",
-      "10 koin terbesar di Solana tanpa koin meme, token saham dan ETF, serta pool dengan likuiditas minimal $1 juta. Risiko tetap ada.",
+      "Top 10 coins on Solana by market cap without meme coins or extra stablecoins, tokenized stocks and ETFs, and pools with $1M+ in liquidity. All carry risk.",
+      "10 koin terbesar di Solana tanpa koin meme atau stablecoin tambahan, token saham dan ETF, serta pool dengan likuiditas minimal $1 juta. Risiko tetap ada.",
     ),
     balanced: t(
-      "Top 25 coins on Solana by market cap without meme coins, tokenized stocks and ETFs, and pools with $100K+ in liquidity.",
-      "25 koin terbesar di Solana tanpa koin meme, token saham dan ETF, serta pool dengan likuiditas minimal $100 ribu.",
+      "Top 25 coins on Solana by market cap without meme coins or extra stablecoins, tokenized stocks and ETFs, and pools with $100K+ in liquidity.",
+      "25 koin terbesar di Solana tanpa koin meme atau stablecoin tambahan, token saham dan ETF, serta pool dengan likuiditas minimal $100 ribu.",
     ),
     degen: t(
       "Solana tokens, mint lookups and new pools. Check addresses and watch for low liquidity.",

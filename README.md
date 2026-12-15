@@ -2,7 +2,9 @@
 
 conSOLe is a Solana wallet for friends who split costs, send gifts and plan purchases in Indonesian rupiah. Open Markets to check a price, then sign in to send money, start a Patungan pool or review a trade. The interface supports English and Bahasa Indonesia. Some server messages and transaction details are still in English.
 
-[Run locally](#run-locally) · [Architecture brief](ARCHITECTUREE.md) · [Demo outline](docs/demo.md)
+**Try it:** [live app](https://console.firdanrifaldi.com) on Solana mainnet · [judge guide](judge/README.md) to run it locally in about five minutes with no sign-in or keys · [Patungan escrow program](https://explorer.solana.com/address/EqdNkDenDoG3RKofP5o5rDA1yVY6LrRt5Fn7R8JqcQ4N) on Solana Explorer
+
+[Run locally](#run-locally) · [Architecture brief](ARCHITECTURE.md) · [Demo outline](docs/demo.md)
 
 <p align="center">
   <img src="docs/markets.png" width="24%" alt="conSOLe market price in rupiah">
@@ -57,10 +59,10 @@ Open **Invest** to browse tokens or **Invest → Pools** to compare DEX pools. T
 | Mode | Crypto | Solana DEX pools |
 | --- | --- | --- |
 | Safe | Top 10 eligible coins by market cap. Meme coins, stablecoins other than USDC and USDT, and tokenized funds are left out | Both mints in the top 10, at least $1M in liquidity |
-| Balanced (default) | Top 25 eligible coins, without meme coins | Both mints in the top 25, at least $100K in liquidity |
+| Balanced (default) | Top 25 eligible coins by market cap, with the same exclusions as Safe | Both mints in the top 25, at least $100K in liquidity |
 | Degen | Paginated markets, name or ticker search, and direct Solana mint lookups | Top, new, trending and screened pools, plus pair and address search |
 
-Rankings use CoinGecko’s Solana ecosystem category, keeping SOL and coins with a Solana mint. Meme coins come from CoinGecko's `meme-token` and `solana-meme-coins` categories. Safe also drops the `stablecoins` and `tokenized-products` categories except USDC and USDT. The category lists refresh every six hours. Safe and Balanced start with SOL pairs and check both mints against the selected ranking. Token details show pools for the selected mint. Wrapped SOL represents SOL in DEX pairs. The filters cannot guarantee safety.
+Rankings use CoinGecko’s Solana ecosystem category, keeping SOL and coins with a Solana mint. Meme coins come from CoinGecko's `meme-token` and `solana-meme-coins` categories. Safe and Balanced also drop the `stablecoins` and `tokenized-products` categories except USDC and USDT. The category lists refresh every six hours. Without a CoinGecko key they come from a saved snapshot, `apps/web/lib/server/category-snapshot.json`, and keyed servers fall back to it when CoinGecko fails. Refresh it with `pnpm --filter web categories:snapshot`. Safe and Balanced start with SOL pairs and check both mints against the selected ranking. Token details show pools for the selected mint. Wrapped SOL represents SOL in DEX pairs. The filters cannot guarantee safety.
 
 On **Crypto**, **Show** switches between market cap, **Trending**, **Top gainers** and **Top losers**. Safe and Balanced sort their own list by 24-hour change and mark the coins that appear in CoinGecko's trending searches. Degen uses CoinGecko's trending search and top gainers and losers across the top 1,000 coins, keeping those with a Solana mint. **Pools → Screened** in Degen uses CoinGecko's Megafilter for trending Solana pools with a GT Score of 75 or more, a CoinGecko listing, at least $50K in liquidity and $25K in 24-hour volume. Token security also shows the share of supply in the ten largest wallets.
 
@@ -127,7 +129,9 @@ In a pool conversation, **Pool analysis** compares rolling 24-hour volume to the
 
 ## Run locally
 
-Use Node 22.23 or later in the Node 22 series and pnpm 12.16.1. From the workspace root, run the following commands.
+To try the app as a guest with no keys, follow the [judge guide](judge/README.md).
+
+Use Node 22.23 or later in the Node 22 series and pnpm 12.16.1. pnpm 10 or newer switches to 12.16.1 by itself. From the workspace root, run the following commands.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -137,7 +141,7 @@ git config core.hooksPath .githooks
 pnpm dev
 ```
 
-[Markets](http://localhost:3000/) uses CoinGecko's rate-limited public API by default. It shows a retry action when prices are unavailable. [Health](http://localhost:3000/api/health) reports the database, RPC and price checks separately from whether credentials exist. A working public page does not establish that the wallet or trades work.
+[Markets](http://localhost:3000/) uses CoinGecko's rate-limited public API by default. It shows a retry action when prices are unavailable. CoinGecko refuses its onchain endpoints without a key, so pools, token security and GT Score need a Demo or Pro key, and those screens say so. When CoinGecko throttles the server, the app pauses CoinGecko calls for the wait it asks for, and Invest screens retry by themselves. [Health](http://localhost:3000/api/health) reports the database, RPC and price checks separately from whether credentials exist. A working public page does not establish that the wallet or trades work.
 
 Select a token on [the homepage](http://localhost:3000/) to change its price, artwork and background color. [Open the app](http://localhost:3000/app) to use the wallet, Patungan, Invest and Ask. The app keeps the address at `/app` and supports browser Back and Forward between screens.
 
@@ -151,7 +155,7 @@ For private screens, supply the relevant settings in `apps/web/.env.local`. Run 
 | Account | Set `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET`, `DATABASE_URL` and `SOLANA_RPC_URL`. Enable email, Google, embedded Solana wallets and external wallets in Privy. Allow the app origin. |
 | Network | Use a Solana mainnet HTTPS RPC. The public mainnet endpoint refuses requests from websites, so point `NEXT_PUBLIC_SOLANA_RPC_URL` at the app's own `https://<your-domain>/api/rpc`. It forwards read and simulate calls to `SOLANA_RPC_URL`, keeps that key on the server and refuses broadcasts. Set `NEXT_PUBLIC_SOLANA_WS_URL` when the RPC URL has no WebSocket of its own. |
 | Swaps | Mainnet swaps route through Jupiter's keyless Swap API. `JUPITER_API_KEY` is optional and only raises its rate limit. On devnet, set `DEVNET_ROUTER_KEY` to a funded desk wallet that fills SOL and USDC swaps at the CoinGecko price. It is ignored unless the USDC mint is a test mint and the RPC reports the devnet genesis hash. |
-| Ask | Set `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`, which must support tool calls), or `ANTHROPIC_API_KEY` with `ANTHROPIC_MODEL`. The model receives the conversation and the tool results, including any names or addresses the user typed. Without a key, Ask reports that it is unavailable. |
+| Ask | Set `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`, which must support tool calls), or `ANTHROPIC_API_KEY` with `ANTHROPIC_MODEL`. The model receives the conversation and the tool results, including any names or addresses the user typed. Without a key, the Ask screen says that Ask is off and how to turn it on. The rest of the app still works. |
 | Patungan | Set `NEXT_PUBLIC_ARUNIKA_PROGRAM_ID` only after an authorized deployment matching the shared IDL. |
 | Region off Vercel | Set `GEOIP_COUNTRY_DB` to a country `.mmdb` file such as the free [DB-IP Lite](https://db-ip.com/db/download/ip-to-country-lite) (CC BY 4.0, refreshed monthly). The app reads the visitor IP from `X-Real-IP`, so the proxy must overwrite that header with the client address. Without either Vercel or this file, tokenized stocks stay disabled. |
 | Scheduled cleanup | Set a private `CRON_SECRET`. The Vercel schedule calls `/api/cron/sync-orders` daily at 03:00 UTC to clear expired rate-limit buckets and cached prices. |
@@ -216,7 +220,7 @@ The server uses the [CoinGecko REST API](https://docs.coingecko.com/reference/in
 
 conSOLe requests wallet signatures for each transaction. The server simulates before review and checks the message digest and wallet signature before submission. A prepared request expires after 75 seconds. If confirmation times out, inspect the wallet and [Solana Explorer](https://explorer.solana.com/) before attempting another payment. The app does not automatically replay ambiguous submissions.
 
-The escrow program address in this source tree is `EqdNkDenDoG3RKofP5o5rDA1yVY6LrRt5Fn7R8JqcQ4N`. It has only been tested on an isolated validator. The IDL is included as source for reproducible client builds. The private deployment key is excluded from the repository. A fresh checkout can run the validator tests without that key. Deployment under a different ID requires updating the Rust declaration, Anchor configuration, IDL, generated types and environment together.
+The escrow program address in this source tree is `EqdNkDenDoG3RKofP5o5rDA1yVY6LrRt5Fn7R8JqcQ4N`. It is deployed under that ID on [Solana mainnet](https://explorer.solana.com/address/EqdNkDenDoG3RKofP5o5rDA1yVY6LrRt5Fn7R8JqcQ4N) and [devnet](https://explorer.solana.com/address/EqdNkDenDoG3RKofP5o5rDA1yVY6LrRt5Fn7R8JqcQ4N?cluster=devnet). The validator tests below cover release, late release by a non-creator, cancellation, expiry and rejection cases, and the devnet deployment has been exercised end to end with test USDC. The IDL is included as source for reproducible client builds. The private deployment key is excluded from the repository. A fresh checkout can run the validator tests without that key. Deployment under a different ID requires updating the Rust declaration, Anchor configuration, IDL, generated types and environment together.
 
 ## Checks
 
@@ -253,9 +257,9 @@ Design references included Figma's writing on [web typography and color](https:/
 
 ## Release limits
 
-- This is a local implementation. Production sign-in, funded transactions, live model evaluation, private-page performance, deployment and a published demo remain unverified. There has been no independent security audit. Resolve outstanding dependency advisories before handling real funds.
+- The app runs at [console.firdanrifaldi.com](https://console.firdanrifaldi.com) on Solana mainnet with sign-in, Postgres and the escrow program. Member flows have been tested on mainnet up to signing and on devnet end to end. No funded mainnet transaction has run on production yet. There has been no independent security audit. Resolve outstanding dependency advisories before handling real funds.
 - No rupiah deposit or withdrawal service is included. Funding uses Solana transfers. Users pay their own SOL fees and any token account rent. The wallet links to SOL purchases when low.
 - The app requires a supported region and eligibility confirmation for tokenized stocks. It blocks missing region data, the US, Canada, Australia, the UK and other restricted countries. `LOCAL_TEST_COUNTRY` is for development only. Off Vercel, the region comes from `GEOIP_COUNTRY_DB`. Review the [issuer restrictions](https://xstocks.com/partner) before launch. The geographic check alone does not establish eligibility.
 - Default Ask ceilings are USD 100 per action and USD 300 per rolling 24 hours. Every swap still needs a review and a wallet signature.
 - Direct gifts require an existing recipient wallet. Claim links, Blinks, X handle resolution and alerts remain outside this implementation.
-- Mainnet deployment and each funded test require explicit owner approval. No public license has been selected.
+- Each funded test requires explicit owner approval. No public license has been selected.
